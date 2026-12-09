@@ -18,6 +18,7 @@ the whole job:
 Usage:
     python manage.py seed_demo
     python manage.py seed_demo --flush     # remove existing demo data first
+    python manage.py seed_demo --workspace acme   # into a workspace other than Open Ephany
 
 The dataset itself lives in projects/demo_data.py, shared with clear_demo.
 """
@@ -27,6 +28,7 @@ import datetime
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
+from access.commands import add_workspace_argument, workspace_from_options
 from assets.models import (
     Asset,
     AssetAttribute,
@@ -69,6 +71,7 @@ class Command(BaseCommand):
             action="store_true",
             help="Remove existing demo data first. Never touches records you created.",
         )
+        add_workspace_argument(parser)
 
     def say(self, message="", style=None):
         """Write unless the caller asked for silence (verbosity 0)."""
@@ -78,17 +81,21 @@ class Command(BaseCommand):
     @transaction.atomic
     def handle(self, *args, **options):
         self.verbosity = options["verbosity"]
+        # Everything below is created in, and looked up within, this one
+        # workspace. Names like "Aurora Systems" are only unique per workspace,
+        # so a lookup without it could match another workspace's record.
+        self.workspace = workspace_from_options(options)
 
         if options["flush"]:
             self.say("Removing existing demo data...", self.style.WARNING)
-            deleted, kept = clear_demo_data()
+            deleted, kept = clear_demo_data(self.workspace)
             for label, count in sorted(deleted.items()):
                 self.say(f"  removed {count} {label}")
             for reason in kept:
                 self.say(f"  kept {reason}", self.style.WARNING)
             self.say("")
 
-        self.say("Seeding demo portfolio...")
+        self.say(f"Seeding demo portfolio into {self.workspace.name}...")
 
         categories = self._categories()
         manufacturers = self._manufacturers()
@@ -105,13 +112,15 @@ class Command(BaseCommand):
         self.say(f"  {len(assets):>5} catalog assets")
         self.say(f"  {len(prototypes):>5} prototype versions")
         self.say(f"  {len(SITES):>5} sites")
-        self.say(f"  {Snapshot.objects.count():>5} snapshots")
-        self.say(f"  {AssetInstance.objects.count():>5} asset instances")
+        snapshots = Snapshot.objects.filter(project__workspace=self.workspace)
+        instances = AssetInstance.objects.filter(snapshot__project__workspace=self.workspace)
+        self.say(f"  {snapshots.count():>5} snapshots")
+        self.say(f"  {instances.count():>5} asset instances")
 
         self.say("\nTry it:")
         self.say("  python manage.py runserver")
         self.say("  http://127.0.0.1:8000/api/docs/")
-        self.say("  curl 'http://127.0.0.1:8000/api/assets/40/summary/'")
+        self.say("  curl 'http://127.0.0.1:8000/api/assets/'")
 
     # -- catalog -------------------------------------------------------------
 
@@ -119,7 +128,7 @@ class Command(BaseCommand):
         result = {}
         for name, description in CATEGORIES:
             result[name], _ = AssetCategory.objects.get_or_create(
-                name=name, defaults={"description": description}
+                workspace=self.workspace, name=name, defaults={"description": description}
             )
         return result
 
@@ -127,7 +136,7 @@ class Command(BaseCommand):
         result = {}
         for name, url in MANUFACTURERS:
             result[name], _ = Manufacturer.objects.get_or_create(
-                name=name, defaults={"url": url}
+                workspace=self.workspace, name=name, defaults={"url": url}
             )
         return result
 
@@ -140,7 +149,7 @@ class Command(BaseCommand):
         """
         for name, scope, data_type, unit_type, choices in ATTRIBUTES:
             attribute, _ = AssetAttribute.objects.get_or_create(
-                name=name,
+                workspace=self.workspace, name=name,
                 defaults={"scope": scope, "data_type": data_type, "unit_type": unit_type},
             )
             for order, value in enumerate(choices):
@@ -152,7 +161,7 @@ class Command(BaseCommand):
         result = {}
         for type_id, name, category, manufacturer, model, description, fields in ASSETS:
             result[type_id], _ = Asset.objects.get_or_create(
-                type_id=type_id,
+                workspace=self.workspace, type_id=type_id,
                 defaults={
                     "name": name,
                     "category": categories[category],
@@ -182,7 +191,7 @@ class Command(BaseCommand):
         vendors = []
         for name, website, email in VENDORS:
             vendor, _ = Vendor.objects.get_or_create(
-                name=name, defaults={"website": website, "contact_email": email}
+                workspace=self.workspace, name=name, defaults={"website": website, "contact_email": email}
             )
             vendors.append(vendor)
 
@@ -212,7 +221,7 @@ class Command(BaseCommand):
         result = {}
         for code, version, name, items in PROTOTYPES:
             prototype, created = Prototype.objects.get_or_create(
-                code=code,
+                workspace=self.workspace, code=code,
                 version=version,
                 defaults={
                     "name": name,
@@ -238,9 +247,9 @@ class Command(BaseCommand):
         projects = {}
 
         for index, (site_id, name, code, version, city, state, country, status) in enumerate(SITES):
-            site, _ = Site.objects.get_or_create(site_id=site_id, defaults={"name": name})
+            site, _ = Site.objects.get_or_create(workspace=self.workspace, site_id=site_id, defaults={"name": name})
             projects[site_id], _ = Project.objects.get_or_create(
-                job_id=f"JOB-{1000 + index}",
+                workspace=self.workspace, job_id=f"JOB-{1000 + index}",
                 defaults={
                     "name": name,
                     "description": f"{code} fit-out at {name}",

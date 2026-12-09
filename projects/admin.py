@@ -4,7 +4,8 @@ from .models import Project, Site, Snapshot, AssetInstance, AssetComponentInstan
 
 @admin.register(Site)
 class SiteAdmin(admin.ModelAdmin):
-    list_display = ('site_id', 'name', 'project_count', 'created_at')
+    list_display = ('site_id', 'name', 'workspace', 'project_count', 'created_at')
+    list_filter = ('workspace',)
     search_fields = ('site_id', 'name')
 
     def project_count(self, obj):
@@ -53,14 +54,14 @@ class AssetComponentInstanceInline(admin.TabularInline):
 
 @admin.register(Project)
 class ProjectAdmin(admin.ModelAdmin):
-    list_display = ('job_id', 'name', 'site', 'status', 'go_live_date', 'created_at')
-    list_filter = ('status', 'site')
+    list_display = ('job_id', 'name', 'workspace', 'site', 'status', 'go_live_date', 'created_at')
+    list_filter = ('workspace', 'status', 'site')
     search_fields = ('job_id', 'name', 'site__site_id')
     autocomplete_fields = ['site']
 
     fieldsets = (
         ('Identity', {
-            'fields': ('job_id', 'name', 'description', 'portfolio_img', 'site'),
+            'fields': ('workspace', 'job_id', 'name', 'description', 'portfolio_img', 'site'),
         }),
         ('Address', {
             'fields': (

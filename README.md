@@ -193,10 +193,13 @@ measured against the version it declares, so revising a standard does not turn
 every existing site red. Its only real problem is the fifteen missing
 downlights.
 
-Stamp a standard into a new site with one call:
+Stamp a standard into a new site with one call. Writing goes through the
+workspace routes and needs a credential (see [Workspaces and roles](#workspaces-and-roles)):
 
 ```
-curl -X POST http://127.0.0.1:8000/api/projects/12/instantiate/   -H "Content-Type: application/json"   -d '{"prototype": 4, "name": "Phase 1: Design Intent", "date": "2026-03-04"}'
+curl -X POST http://127.0.0.1:8000/api/workspaces/open-ephany/projects/12/instantiate/ \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{"prototype": 4, "name": "Phase 1: Design Intent", "date": "2026-03-04"}'
 ```
 
 Note `totals.basis`. Each project holds several snapshots of the same physical
@@ -274,7 +277,7 @@ API. Because that is rarely what anyone wants by accident,
 ### Creating an API key
 
 ```
-python manage.py create_apikey "Local Dev"
+python manage.py create_apikey "Local Dev" --workspace open-ephany
 ```
 
 ```
@@ -282,11 +285,16 @@ API key (store this somewhere safe):
 abc123xyz...
 ```
 
-Use it on any request:
+Use it on that workspace's routes, where it can read and write as an editor:
 
 ```
-curl -H "X-API-Key: abc123xyz" http://127.0.0.1:8000/api/assets/
+curl -H "X-API-Key: abc123xyz" http://127.0.0.1:8000/api/workspaces/open-ephany/assets/
 ```
+
+A key is tied to one workspace and cannot reach any other. Without
+`--workspace` the key can only read the deprecated top-level routes. The
+workspace of an existing key can be set in the Django admin under
+**Access > API clients**.
 
 Keys are accepted whether or not anonymous access is open, so turning anonymous
 access off never breaks an integration that already sends one.
@@ -334,9 +342,51 @@ a member of the shared **Open Ephany** workspace and joins it as a Viewer.
 
 These need a signed-in user: a token or a session, not an API key.
 
-> **Work in progress.** Roles do not yet restrict assets, projects or other
-> content. Any authenticated caller can still read and change all of it. Until
-> that lands, creating a user account is limited to staff.
+#### Content lives in a workspace
+
+Assets, projects and everything else belong to exactly one workspace. Nothing
+is shared between workspaces: each has its own manufacturers, categories,
+attributes and vendors, and a name or ID only has to be unique within it.
+
+All content is served under the workspace:
+
+```
+/api/workspaces/{slug}/assets/
+/api/workspaces/{slug}/categories/
+/api/workspaces/{slug}/manufacturers/
+/api/workspaces/{slug}/attributes/
+/api/workspaces/{slug}/attribute-choices/
+/api/workspaces/{slug}/files/
+/api/workspaces/{slug}/vendors/
+/api/workspaces/{slug}/vendor-products/
+/api/workspaces/{slug}/prototypes/
+/api/workspaces/{slug}/prototype-items/
+/api/workspaces/{slug}/sites/
+/api/workspaces/{slug}/projects/
+/api/workspaces/{slug}/snapshots/
+/api/workspaces/{slug}/instances/
+```
+
+| Who | Can |
+| --- | --- |
+| Viewer | Read. A write is a `403` |
+| Editor, Admin | Read, create, change and delete |
+| API key for this workspace | The same as an editor |
+| Anyone else | `404`, the same as a workspace that does not exist |
+
+A record can only link to records in its own workspace. An ID from another
+workspace is refused with the same "does not exist" error as an ID that was
+never issued.
+
+#### Deprecated top-level routes
+
+The same resources are still served without the workspace prefix
+(`/api/assets/`, `/api/projects/` and so on) for clients written before
+workspaces existed. They are **read-only** and show **Open Ephany only**. They
+are marked deprecated in the schema and will be removed once nothing calls
+them; move clients to the workspace routes.
+
+Creating a user account is still limited to staff.
 
 ### Authentication errors
 

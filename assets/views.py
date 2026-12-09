@@ -6,7 +6,7 @@ from rest_framework.response import Response
 from rest_framework.filters import SearchFilter
 from ephany_framework.filters import StableOrderingFilter
 from .summary import AssetSummarySerializer, asset_summary
-from django_filters.rest_framework import DjangoFilterBackend
+from access.content import WorkspaceContentMixin, WorkspaceFilterBackend, legacy
 
 from .models import (
     Manufacturer,
@@ -35,7 +35,7 @@ from .serializers import (
 )
 
 
-class ManufacturerViewSet(viewsets.ModelViewSet):
+class ManufacturerViewSet(WorkspaceContentMixin, viewsets.ModelViewSet):
     """
     ViewSet for viewing and editing manufacturers.
     Supports search by name and ordering.
@@ -43,9 +43,9 @@ class ManufacturerViewSet(viewsets.ModelViewSet):
     queryset = Manufacturer.objects.all()
     serializer_class = ManufacturerSerializer
 
-    filter_backends = [DjangoFilterBackend, SearchFilter, StableOrderingFilter]
+    filter_backends = [WorkspaceFilterBackend, SearchFilter, StableOrderingFilter]
 
-    # Fields for 'DjangoFilterBackend' (exact matches)
+    # Fields for 'WorkspaceFilterBackend' (exact matches)
     filterset_fields = {
         'name': ['exact', 'iexact', 'icontains']
     }
@@ -58,19 +58,20 @@ class ManufacturerViewSet(viewsets.ModelViewSet):
     ordering = ['name']
 
 
-class AssetAttributeViewSet(viewsets.ModelViewSet):
+class AssetAttributeViewSet(WorkspaceContentMixin, viewsets.ModelViewSet):
     """
     Full CRUD endpoint for asset custom attribute definitions.
     Choices are nested inline for read. Manage choices via /api/attribute-choices/.
     """
-    queryset = AssetAttribute.objects.prefetch_related('choices').all().order_by('name')
+    # Ordering comes from AssetAttribute.Meta ('name', 'id').
+    queryset = AssetAttribute.objects.prefetch_related('choices').all()
     serializer_class = AssetAttributeSerializer
     filter_backends = [SearchFilter, StableOrderingFilter]
     search_fields = ['name']
     ordering_fields = ['name', 'scope', 'data_type']
 
 
-class AssetAttributeChoiceViewSet(viewsets.ModelViewSet):
+class AssetAttributeChoiceViewSet(WorkspaceContentMixin, viewsets.ModelViewSet):
     """
     Full CRUD endpoint for picklist choices belonging to a 'choice'-type AssetAttribute.
     Supports filtering by attribute id: /api/attribute-choices/?attribute=<id>
@@ -78,7 +79,7 @@ class AssetAttributeChoiceViewSet(viewsets.ModelViewSet):
     """
     queryset = AssetAttributeChoice.objects.select_related('attribute').all()
     serializer_class = AssetAttributeChoiceSerializer
-    filter_backends = [DjangoFilterBackend, StableOrderingFilter]
+    filter_backends = [WorkspaceFilterBackend, StableOrderingFilter]
     filterset_fields = {
         'attribute': ['exact'],
         'attribute__name': ['exact', 'icontains'],
@@ -91,26 +92,30 @@ class AssetAttributeChoiceViewSet(viewsets.ModelViewSet):
         # Inject the attribute object into serializer context on create
         # so validate() can check its data_type before the instance is saved.
         if self.request.method == 'POST':
-            attribute_id = self.request.data.get('attribute')
-            if attribute_id:
-                try:
-                    context['attribute'] = AssetAttribute.objects.get(pk=attribute_id)
-                except AssetAttribute.DoesNotExist:
-                    pass  # Let DRF's standard FK validation handle the missing object error
+            # Looked up within this workspace only. An attribute from another
+            # workspace is left unset, and the serializer then answers exactly
+            # as it does for an id that does not exist.
+            context['attribute_id'] = self.request.data.get('attribute')
+            try:
+                context['attribute'] = self.scoped(AssetAttribute.objects.all()).filter(
+                    pk=context['attribute_id']
+                ).first()
+            except (TypeError, ValueError):
+                context['attribute'] = None
         return context
 
 
-class AssetCategoryViewSet(viewsets.ModelViewSet):
+class AssetCategoryViewSet(WorkspaceContentMixin, viewsets.ModelViewSet):
     queryset = AssetCategory.objects.all()
     serializer_class = AssetCategorySerializer
 
 
-class AssetFileViewSet(viewsets.ModelViewSet):
+class AssetFileViewSet(WorkspaceContentMixin, viewsets.ModelViewSet):
     queryset = AssetFile.objects.all()
     serializer_class = AssetFileSerializer
 
 
-class AssetViewSet(viewsets.ModelViewSet):
+class AssetViewSet(WorkspaceContentMixin, viewsets.ModelViewSet):
     # AssetSerializer nests the manufacturer, the category, every attached
     # file, and every assembly component (which nests its own child asset's
     # manufacturer and category in turn). Without this, serializing one page
@@ -126,7 +131,7 @@ class AssetViewSet(viewsets.ModelViewSet):
         # The summary reads only the manufacturer name, so the file and
         # assembly prefetches above would be work done and thrown away.
         if self.action == "summary":
-            return Asset.objects.select_related("manufacturer")
+            return self.scoped(Asset.objects.select_related("manufacturer"))
         return super().get_queryset()
 
     # Enable file uploads
@@ -134,7 +139,7 @@ class AssetViewSet(viewsets.ModelViewSet):
 
     # Configuration for filtering, searching, and sorting
     # Added OrderingFilter here to enable the ?ordering parameter
-    filter_backends = [DjangoFilterBackend, SearchFilter, StableOrderingFilter]
+    filter_backends = [WorkspaceFilterBackend, SearchFilter, StableOrderingFilter]
 
     # Fielded filtering (allows exact/partial matches on specific fields)
     filterset_fields = {
@@ -186,7 +191,7 @@ is not is a question about a standard, which this endpoint has no concept of."""
         responses={200: AssetSummarySerializer},
     )
     @action(detail=True, methods=["get"])
-    def summary(self, request, pk=None):
+    def summary(self, request, pk=None, **kwargs):
         """Where this catalog asset is installed, and what replacing it costs."""
         # Rendered through the serializer rather than returned raw, so the
         # response cannot disagree with the schema that documents it - money
@@ -199,13 +204,13 @@ is not is a question about a standard, which this endpoint has no concept of."""
         responses={200: CategoryListSerializer(many=True)},
     )
     @action(detail=False, methods=['get'], pagination_class=None)
-    def all_categories(self, request):
+    def all_categories(self, request, **kwargs):
         """
         Custom action to return a non-paginated, complete list of unique
         asset categories for filter dropdowns in the frontend.
         Endpoint: /api/assets/all_categories/
         """
-        categories = AssetCategory.objects.all().order_by('name')
+        categories = self.scoped(AssetCategory.objects.all()).order_by('name')
         serializer = CategoryListSerializer(categories, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
@@ -214,17 +219,17 @@ is not is a question about a standard, which this endpoint has no concept of."""
         responses={200: ManufacturerSerializer(many=True)},
     )
     @action(detail=False, methods=['get'], pagination_class=None)
-    def all_manufacturers(self, request):
+    def all_manufacturers(self, request, **kwargs):
         """
         Returns a non-paginated list of all manufacturers for filter dropdowns.
         Endpoint: /api/assets/all_manufacturers/
         """
-        manufacturers = Manufacturer.objects.all().order_by('name')
+        manufacturers = self.scoped(Manufacturer.objects.all()).order_by('name')
         serializer = ManufacturerSerializer(manufacturers, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 
-class VendorViewSet(viewsets.ModelViewSet):
+class VendorViewSet(WorkspaceContentMixin, viewsets.ModelViewSet):
     # Ordering comes from Vendor.Meta ('name', 'id'). Vendor.name is not
     # unique, so ordering by it alone here would leave pagination unstable.
     queryset = Vendor.objects.all()
@@ -234,15 +239,15 @@ class VendorViewSet(viewsets.ModelViewSet):
     ordering_fields = ['name']
 
 
-class VendorProductViewSet(viewsets.ModelViewSet):
+class VendorProductViewSet(WorkspaceContentMixin, viewsets.ModelViewSet):
     queryset = VendorProduct.objects.select_related('asset', 'vendor').all()
     serializer_class = VendorProductSerializer
-    filter_backends = [DjangoFilterBackend, SearchFilter, StableOrderingFilter]
+    filter_backends = [WorkspaceFilterBackend, SearchFilter, StableOrderingFilter]
     filterset_fields = ['vendor', 'asset']
     search_fields = ['asset__name', 'vendor__name', 'sku']
     ordering_fields = ['vendor__name', 'asset__name', 'cost']
 
-class PrototypeViewSet(viewsets.ModelViewSet):
+class PrototypeViewSet(WorkspaceContentMixin, viewsets.ModelViewSet):
     """
     Versioned standard kits of parts.
 
@@ -253,7 +258,7 @@ class PrototypeViewSet(viewsets.ModelViewSet):
     """
     queryset = Prototype.objects.prefetch_related("items__asset")
     serializer_class = PrototypeSerializer
-    filter_backends = [DjangoFilterBackend, SearchFilter, StableOrderingFilter]
+    filter_backends = [WorkspaceFilterBackend, SearchFilter, StableOrderingFilter]
     filterset_fields = {
         "code": ["exact", "iexact"],
         "version": ["exact"],
@@ -263,7 +268,7 @@ class PrototypeViewSet(viewsets.ModelViewSet):
     ordering_fields = ["code", "version", "name", "created_at"]
 
 
-class PrototypeItemViewSet(viewsets.ModelViewSet):
+class PrototypeItemViewSet(WorkspaceContentMixin, viewsets.ModelViewSet):
     """
     Individual lines of a standard.
 
@@ -273,6 +278,23 @@ class PrototypeItemViewSet(viewsets.ModelViewSet):
     """
     queryset = PrototypeItem.objects.select_related("prototype", "asset")
     serializer_class = PrototypeItemSerializer
-    filter_backends = [DjangoFilterBackend, StableOrderingFilter]
+    filter_backends = [WorkspaceFilterBackend, StableOrderingFilter]
     filterset_fields = ["prototype", "asset"]
     ordering_fields = ["quantity"]
+
+
+# --- Old top-level routes -----------------------------------------------------
+#
+# Read-only twins of the viewsets above, fixed to the open workspace. See
+# LegacyOpenWorkspaceMixin for why they exist and when they can go.
+
+LegacyManufacturerViewSet = legacy(ManufacturerViewSet)
+LegacyAssetAttributeViewSet = legacy(AssetAttributeViewSet)
+LegacyAssetAttributeChoiceViewSet = legacy(AssetAttributeChoiceViewSet)
+LegacyAssetCategoryViewSet = legacy(AssetCategoryViewSet)
+LegacyAssetFileViewSet = legacy(AssetFileViewSet)
+LegacyAssetViewSet = legacy(AssetViewSet)
+LegacyVendorViewSet = legacy(VendorViewSet)
+LegacyVendorProductViewSet = legacy(VendorProductViewSet)
+LegacyPrototypeViewSet = legacy(PrototypeViewSet)
+LegacyPrototypeItemViewSet = legacy(PrototypeItemViewSet)

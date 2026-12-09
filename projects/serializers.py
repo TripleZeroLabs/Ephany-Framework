@@ -4,9 +4,11 @@ from rest_framework import serializers
 from .models import Project, Site, Snapshot, AssetInstance, AssetComponentInstance
 from assets.serializers import AssetSerializer, AssetComponentSerializer
 from assets.models import AssetComponent
+from access.content import WorkspaceScopedSerializer
+from access.scoping import in_workspace
 
 
-class SiteSerializer(serializers.ModelSerializer):
+class SiteSerializer(WorkspaceScopedSerializer, serializers.ModelSerializer):
     project_count = serializers.IntegerField(source='projects.count', read_only=True)
 
     class Meta:
@@ -14,7 +16,7 @@ class SiteSerializer(serializers.ModelSerializer):
         fields = ['id', 'site_id', 'name', 'project_count', 'created_at', 'updated_at']
 
 
-class AssetComponentInstanceSerializer(serializers.ModelSerializer):
+class AssetComponentInstanceSerializer(WorkspaceScopedSerializer, serializers.ModelSerializer):
     """
     Serializer for AssetComponentInstance.
 
@@ -117,7 +119,7 @@ class AssetComponentInstanceSerializer(serializers.ModelSerializer):
             'quantity'
         ]
 
-class AssetInstanceSerializer(serializers.ModelSerializer):
+class AssetInstanceSerializer(WorkspaceScopedSerializer, serializers.ModelSerializer):
     """
     Serializer for AssetInstance.
 
@@ -167,9 +169,13 @@ class AssetInstanceSerializer(serializers.ModelSerializer):
         elif 'asset' in self.initial_data:
             asset_id = self.initial_data['asset']
             from assets.models import Asset
+            # Within this workspace only. The components below are then found
+            # through this asset, so they cannot come from anywhere else.
             try:
-                asset = Asset.objects.get(pk=asset_id)
-            except Asset.DoesNotExist:
+                if self.workspace is None:
+                    raise Asset.DoesNotExist
+                asset = in_workspace(Asset.objects.all(), self.workspace).get(pk=asset_id)
+            except (Asset.DoesNotExist, TypeError, ValueError):
                 raise serializers.ValidationError("Invalid asset ID.")
 
         if not asset:
@@ -229,7 +235,7 @@ class AssetInstanceSerializer(serializers.ModelSerializer):
         return instance
 
 
-class SnapshotSerializer(serializers.ModelSerializer):
+class SnapshotSerializer(WorkspaceScopedSerializer, serializers.ModelSerializer):
     """
     Serializer for Project Snapshots.
     Includes an aggregated count of all asset instances within the snapshot.
@@ -256,7 +262,7 @@ class ProjectSnapshotSerializer(serializers.ModelSerializer):
         fields = ['id', 'name', 'date']
 
 
-class ProjectSerializer(serializers.ModelSerializer):
+class ProjectSerializer(WorkspaceScopedSerializer, serializers.ModelSerializer):
     """
     Primary Serializer for Project data.
     Provides nested snapshot history and aggregated snapshot counts.

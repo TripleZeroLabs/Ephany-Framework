@@ -140,10 +140,52 @@ class Membership(models.Model):
         )
 
 
+class WorkspaceOwned(models.Model):
+    """
+    Base for a model whose rows belong to exactly one workspace.
+
+    Only top-level models inherit this. A dependent model (a snapshot, a
+    prototype item, a vendor product) takes its workspace from its parent and
+    declares the path to it as WORKSPACE_PATH instead of carrying a second
+    copy that could disagree with the parent's.
+
+    There is deliberately no default. A row created without a workspace should
+    fail loudly; one that silently landed in the open workspace would be
+    private data published to every user.
+
+    PROTECT, because deleting a workspace must never quietly take its catalog
+    and projects with it.
+    """
+
+    workspace = models.ForeignKey(
+        "access.Workspace", on_delete=models.PROTECT, related_name="+"
+    )
+
+    # The lookup from this model to its workspace. See access/scoping.py.
+    WORKSPACE_PATH = "workspace"
+
+    class Meta:
+        abstract = True
+
+
 class APIClient(models.Model):
     name = models.CharField(max_length=100)
     key = models.CharField(max_length=64, unique=True, editable=False)
     is_active = models.BooleanField(default=True)
+    # The workspace this key works in, as an editor. Empty means the key
+    # predates workspaces: it keeps what it could always reach, the top-level
+    # routes, which are now read-only and show the open workspace.
+    #
+    # CASCADE: a key exists to reach one workspace. Without it the key would
+    # fall back to the top-level routes, quietly changing what it reads.
+    workspace = models.ForeignKey(
+        "access.Workspace",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="api_clients",
+        help_text="Leave empty for a key limited to the read-only top-level routes.",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     def save(self, *args, **kwargs):

@@ -35,7 +35,12 @@ def current_instances(asset):
     )
 
     return (
-        AssetInstance.objects.filter(asset=asset)
+        # An instance is always in its asset's workspace; saying so here
+        # means a bad row could not carry another workspace's sites into
+        # this one's totals.
+        AssetInstance.objects.filter(
+            asset=asset, snapshot__project__workspace_id=asset.workspace_id
+        )
         .annotate(latest=Subquery(latest_snapshot))
         .filter(snapshot=F("latest"))
     )

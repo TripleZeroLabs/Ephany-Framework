@@ -46,9 +46,9 @@ class AssetAttributeChoiceInline(admin.TabularInline):
 
 @admin.register(Asset)
 class AssetAdmin(admin.ModelAdmin):
-    list_display = ('type_id', 'manufacturer', 'model', 'category', 'name')
+    list_display = ('type_id', 'manufacturer', 'model', 'category', 'name', 'workspace')
     search_fields = ('type_id', 'model', 'manufacturer__name', 'name')
-    list_filter = ('category', 'manufacturer')
+    list_filter = ('workspace', 'category', 'manufacturer')
     filter_horizontal = ('files',)
     inlines = [AssetComponentInline, AssetVendorProductInline]
 
@@ -65,8 +65,8 @@ class AssetAdmin(admin.ModelAdmin):
 
 @admin.register(AssetAttribute)
 class AssetAttributeAdmin(admin.ModelAdmin):
-    list_display = ('name', 'scope', 'data_type', 'unit_type', 'choice_count')
-    list_filter = ('scope', 'data_type')
+    list_display = ('name', 'workspace', 'scope', 'data_type', 'unit_type', 'choice_count')
+    list_filter = ('workspace', 'scope', 'data_type')
     search_fields = ('name',)
     ordering = ('name',)
     inlines = [AssetAttributeChoiceInline]
@@ -93,26 +93,29 @@ class AssetAttributeAdmin(admin.ModelAdmin):
 
 @admin.register(AssetCategory)
 class AssetCategoryAdmin(admin.ModelAdmin):
-    list_display = ('name',)
+    list_display = ('name', 'workspace')
+    list_filter = ('workspace',)
     search_fields = ('name',)
 
 
 @admin.register(AssetFile)
 class AssetFileAdmin(admin.ModelAdmin):
-    list_display = ('file', 'category', 'uploaded_at')
-    list_filter = ('category', 'uploaded_at')
+    list_display = ('file', 'category', 'workspace', 'uploaded_at')
+    list_filter = ('workspace', 'category', 'uploaded_at')
     search_fields = ('file',)
 
 
 @admin.register(Manufacturer)
 class ManufacturerAdmin(admin.ModelAdmin):
-    list_display = ('name', 'url')
+    list_display = ('name', 'workspace', 'url')
+    list_filter = ('workspace',)
     search_fields = ('name',)
 
 
 @admin.register(Vendor)
 class VendorAdmin(admin.ModelAdmin):
-    list_display = ('name', 'website', 'contact_email')
+    list_display = ('name', 'workspace', 'website', 'contact_email')
+    list_filter = ('workspace',)
     search_fields = ('name',)
     inlines = [VendorProductInline]
 

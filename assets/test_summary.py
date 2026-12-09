@@ -11,11 +11,18 @@ import datetime
 
 from django.test import TestCase, override_settings
 
+from access.models import Workspace
+
 from assets.models import Asset, Manufacturer, Vendor, VendorProduct
 from projects.models import AssetInstance, Project, Site, Snapshot
 
 OPEN_API = {"API_ALLOW_ANONYMOUS": True}
 TODAY = datetime.date(2026, 6, 1)
+
+
+def open_workspace():
+    """Where these tests keep their data: the old top-level routes read it."""
+    return Workspace.objects.open()
 
 
 def summary_url(asset):
@@ -26,11 +33,11 @@ def summary_url(asset):
 class AssetSummaryTests(TestCase):
     @classmethod
     def setUpTestData(cls):
-        manufacturer = Manufacturer.objects.create(name="Aurora")
-        cls.display = Asset.objects.create(
+        manufacturer = Manufacturer.objects.create(workspace=open_workspace(), name="Aurora")
+        cls.display = Asset.objects.create(workspace=open_workspace(),
             type_id="DSP-055", manufacturer=manufacturer, model="AR-D55", name="55in Display"
         )
-        cls.orphan = Asset.objects.create(
+        cls.orphan = Asset.objects.create(workspace=open_workspace(),
             type_id="NEW-001", manufacturer=manufacturer, model="X", name="Never Installed"
         )
 
@@ -38,8 +45,8 @@ class AssetSummaryTests(TestCase):
         # a rollup that ignores snapshots counts every unit three times.
         cls.projects = []
         for index, (site_id, quantity) in enumerate([("RTL-001", 6), ("RTL-002", 2)]):
-            site = Site.objects.create(site_id=site_id, name=f"Store {index + 1}")
-            project = Project.objects.create(
+            site = Site.objects.create(workspace=open_workspace(), site_id=site_id, name=f"Store {index + 1}")
+            project = Project.objects.create(workspace=open_workspace(),
                 job_id=f"JOB-{index}", name=f"Store {index + 1}", site=site, status="green"
             )
             cls.projects.append(project)
@@ -54,8 +61,8 @@ class AssetSummaryTests(TestCase):
                     for _ in range(quantity)
                 )
 
-        cheap = Vendor.objects.create(name="Meridian")
-        pricey = Vendor.objects.create(name="Trellis")
+        cheap = Vendor.objects.create(workspace=open_workspace(), name="Meridian")
+        pricey = Vendor.objects.create(workspace=open_workspace(), name="Trellis")
         VendorProduct.objects.create(
             asset=cls.display, vendor=pricey, cost="801.00", lead_time_days=21, sku="T-1"
         )
@@ -162,7 +169,7 @@ class AssetSummaryTests(TestCase):
 
     def test_project_without_a_site_does_not_break_the_rollup(self):
         """Project.site is nullable, so a site-less project must not 500."""
-        project = Project.objects.create(job_id="JOB-NOSITE", name="Unsited")
+        project = Project.objects.create(workspace=open_workspace(), job_id="JOB-NOSITE", name="Unsited")
         snapshot = Snapshot.objects.create(project=project, name="As-Built", date=TODAY)
         AssetInstance.objects.create(snapshot=snapshot, asset=self.display)
 
@@ -174,8 +181,9 @@ class AssetSummaryTests(TestCase):
 
     def test_summary_runs_in_a_constant_number_of_queries(self):
         """The point of the endpoint is replacing a paginated crawl."""
-        with self.assertNumQueries(3):
-            # 1 asset lookup, 1 aggregate over instances, 1 for vendor quotes.
+        with self.assertNumQueries(4):
+            # 1 to resolve the workspace, 1 asset lookup, 1 aggregate over
+            # instances, 1 for vendor quotes.
             self.client.get(summary_url(self.display))
 
 
@@ -185,8 +193,8 @@ class AssetSummaryAuthTests(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        manufacturer = Manufacturer.objects.create(name="Aurora")
-        cls.asset = Asset.objects.create(
+        manufacturer = Manufacturer.objects.create(workspace=open_workspace(), name="Aurora")
+        cls.asset = Asset.objects.create(workspace=open_workspace(),
             type_id="A-1", manufacturer=manufacturer, model="M", name="Thing"
         )
 

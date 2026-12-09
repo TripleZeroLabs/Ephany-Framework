@@ -12,6 +12,10 @@ import datetime
 
 from django.test import TestCase, override_settings
 
+from django.contrib.auth import get_user_model
+
+from access.models import Membership, Role, Workspace
+
 from assets.models import Asset, Manufacturer, Prototype, PrototypeItem
 from projects.models import AssetInstance, Project, Snapshot
 
@@ -19,31 +23,47 @@ OPEN_API = {"API_ALLOW_ANONYMOUS": True}
 DATE = datetime.date(2026, 6, 1)
 
 
+def open_workspace():
+    """Where these tests keep their data: the old top-level routes read it."""
+    return Workspace.objects.open()
+
+
+# Writes go through the workspace routes; the old top-level ones are read-only.
+WORKSPACE_API = "/api/workspaces/open-ephany"
+
+
+def log_in_an_editor(client):
+    """Sign the test client in as someone allowed to change Open Ephany."""
+    user = get_user_model().objects.create_user(username="editor", password="pw-12345")
+    Membership.objects.filter(user=user, workspace=open_workspace()).update(role=Role.EDITOR)
+    client.force_login(user)
+
+
 @override_settings(**OPEN_API)
 class SnapshotDriftTests(TestCase):
     @classmethod
     def setUpTestData(cls):
-        manufacturer = Manufacturer.objects.create(name="Acme")
-        cls.chair = Asset.objects.create(
+        manufacturer = Manufacturer.objects.create(workspace=open_workspace(), name="Acme")
+        cls.chair = Asset.objects.create(workspace=open_workspace(),
             type_id="CHR-1", manufacturer=manufacturer, model="C", name="Chair"
         )
-        cls.light = Asset.objects.create(
+        cls.light = Asset.objects.create(workspace=open_workspace(),
             type_id="LGT-1", manufacturer=manufacturer, model="L", name="Light"
         )
-        cls.rogue = Asset.objects.create(
+        cls.rogue = Asset.objects.create(workspace=open_workspace(),
             type_id="RGE-1", manufacturer=manufacturer, model="R", name="Not In Any Standard"
         )
 
         # Two revisions: v2 raises the light count from 10 to 20.
-        cls.v1 = Prototype.objects.create(code="STD", version="1.0", name="Standard")
+        cls.v1 = Prototype.objects.create(workspace=open_workspace(), code="STD", version="1.0", name="Standard")
         PrototypeItem.objects.create(prototype=cls.v1, asset=cls.chair, quantity=4)
         PrototypeItem.objects.create(prototype=cls.v1, asset=cls.light, quantity=10)
 
-        cls.v2 = Prototype.objects.create(code="STD", version="2.0", name="Standard")
+        cls.v2 = Prototype.objects.create(workspace=open_workspace(), code="STD", version="2.0", name="Standard")
         PrototypeItem.objects.create(prototype=cls.v2, asset=cls.chair, quantity=4)
         PrototypeItem.objects.create(prototype=cls.v2, asset=cls.light, quantity=20)
 
-        cls.project = Project.objects.create(job_id="J-1", name="Site One")
+        cls.project = Project.objects.create(workspace=open_workspace(), job_id="J-1", name="Site One")
 
     def build_snapshot(self, prototype, contents, name="As-Built"):
         snapshot = Snapshot.objects.create(
@@ -127,7 +147,7 @@ class SnapshotDriftTests(TestCase):
 
     def test_an_absent_optional_item_is_reported_but_not_a_fault(self):
         """Optional means site-dependent. Reporting it as non-compliance is noise."""
-        optional_prototype = Prototype.objects.create(code="OPT", version="1.0", name="Opt")
+        optional_prototype = Prototype.objects.create(workspace=open_workspace(), code="OPT", version="1.0", name="Opt")
         PrototypeItem.objects.create(prototype=optional_prototype, asset=self.chair, quantity=4)
         PrototypeItem.objects.create(
             prototype=optional_prototype, asset=self.light, quantity=5, is_required=False
@@ -169,25 +189,30 @@ class SnapshotDriftTests(TestCase):
 class InstantiateTests(TestCase):
     @classmethod
     def setUpTestData(cls):
-        manufacturer = Manufacturer.objects.create(name="Acme")
-        cls.chair = Asset.objects.create(
+        manufacturer = Manufacturer.objects.create(workspace=open_workspace(), name="Acme")
+        cls.chair = Asset.objects.create(workspace=open_workspace(),
             type_id="CHR-1", manufacturer=manufacturer, model="C", name="Chair"
         )
-        cls.mat = Asset.objects.create(
+        cls.mat = Asset.objects.create(workspace=open_workspace(),
             type_id="MAT-1", manufacturer=manufacturer, model="M", name="Optional Mat"
         )
-        cls.prototype = Prototype.objects.create(code="STD", version="1.0", name="Standard")
+        cls.prototype = Prototype.objects.create(workspace=open_workspace(), code="STD", version="1.0", name="Standard")
         PrototypeItem.objects.create(prototype=cls.prototype, asset=cls.chair, quantity=5)
         PrototypeItem.objects.create(
             prototype=cls.prototype, asset=cls.mat, quantity=2, is_required=False
         )
-        cls.project = Project.objects.create(job_id="J-1", name="Site One")
+        cls.project = Project.objects.create(workspace=open_workspace(), job_id="J-1", name="Site One")
+
+    def setUp(self):
+        log_in_an_editor(self.client)
 
     def instantiate(self, **overrides):
         body = {"prototype": self.prototype.id, "name": "Design Intent", "date": "2026-06-01"}
         body.update(overrides)
         return self.client.post(
-            f"/api/projects/{self.project.id}/instantiate/", body, content_type="application/json"
+            f"{WORKSPACE_API}/projects/{self.project.id}/instantiate/",
+            body,
+            content_type="application/json",
         )
 
     def test_creates_a_snapshot_populated_from_the_standard(self):
@@ -226,7 +251,7 @@ class InstantiateTests(TestCase):
     def test_adopting_a_new_standard_is_the_same_operation(self):
         """There is no separate re-baselining path to get wrong."""
         self.instantiate(name="Design Intent")
-        newer = Prototype.objects.create(code="STD", version="2.0", name="Standard")
+        newer = Prototype.objects.create(workspace=open_workspace(), code="STD", version="2.0", name="Standard")
         PrototypeItem.objects.create(prototype=newer, asset=self.chair, quantity=9)
 
         response = self.instantiate(prototype=newer.id, name="As-Built", date="2026-09-01")
@@ -240,7 +265,7 @@ class InstantiateTests(TestCase):
 
     def test_rejects_a_missing_date(self):
         response = self.client.post(
-            f"/api/projects/{self.project.id}/instantiate/",
+            f"{WORKSPACE_API}/projects/{self.project.id}/instantiate/",
             {"prototype": self.prototype.id, "name": "No Date"},
             content_type="application/json",
         )
@@ -251,13 +276,13 @@ class InstantiateTests(TestCase):
 class PrototypeEndpointTests(TestCase):
     @classmethod
     def setUpTestData(cls):
-        manufacturer = Manufacturer.objects.create(name="Acme")
-        cls.asset = Asset.objects.create(
+        manufacturer = Manufacturer.objects.create(workspace=open_workspace(), name="Acme")
+        cls.asset = Asset.objects.create(workspace=open_workspace(),
             type_id="A-1", manufacturer=manufacturer, model="M", name="Thing"
         )
-        cls.v1 = Prototype.objects.create(code="STD", version="1.0", name="Standard")
+        cls.v1 = Prototype.objects.create(workspace=open_workspace(), code="STD", version="1.0", name="Standard")
         PrototypeItem.objects.create(prototype=cls.v1, asset=cls.asset, quantity=3)
-        Prototype.objects.create(code="OTHER", version="1.0", name="Other")
+        Prototype.objects.create(workspace=open_workspace(), code="OTHER", version="1.0", name="Other")
 
     def test_lists_standards_with_their_items(self):
         payload = self.client.get("/api/prototypes/").json()
@@ -268,7 +293,7 @@ class PrototypeEndpointTests(TestCase):
         self.assertEqual(standard["items"][0]["type_id"], "A-1")
 
     def test_filters_to_one_standards_revisions(self):
-        Prototype.objects.create(code="STD", version="2.0", name="Standard")
+        Prototype.objects.create(workspace=open_workspace(), code="STD", version="2.0", name="Standard")
 
         payload = self.client.get("/api/prototypes/?code=STD").json()
 
@@ -280,7 +305,7 @@ class PrototypeEndpointTests(TestCase):
         standard = next(p for p in payload["results"] if p["code"] == "STD")
         self.assertFalse(standard["is_locked"])
 
-        project = Project.objects.create(job_id="J-1", name="Site")
+        project = Project.objects.create(workspace=open_workspace(), job_id="J-1", name="Site")
         Snapshot.objects.create(
             project=project, name="As-Built", date=DATE, prototype=self.v1
         )
@@ -292,11 +317,12 @@ class PrototypeEndpointTests(TestCase):
 
     def test_editing_a_locked_version_through_the_api_is_rejected(self):
         """The model guard has to hold at the HTTP boundary too."""
-        project = Project.objects.create(job_id="J-1", name="Site")
+        project = Project.objects.create(workspace=open_workspace(), job_id="J-1", name="Site")
         Snapshot.objects.create(project=project, name="As-Built", date=DATE, prototype=self.v1)
 
+        log_in_an_editor(self.client)
         response = self.client.post(
-            "/api/prototype-items/",
+            f"{WORKSPACE_API}/prototype-items/",
             {"prototype": self.v1.id, "asset_id": self.asset.id, "quantity": 99},
             content_type="application/json",
         )

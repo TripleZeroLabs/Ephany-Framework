@@ -72,6 +72,8 @@ from datetime import date
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
+from access.commands import add_workspace_argument, workspace_from_options
+
 from assets.models import Asset
 from projects.models import AssetInstance, Project, Snapshot
 
@@ -158,10 +160,13 @@ class Command(BaseCommand):
             default=False,
             help="Preview changes without writing to the database.",
         )
+        add_workspace_argument(parser)
 
     def handle(self, *args, **options):
         api_key: str = options["api_key"]
         dry_run: bool = options["dry_run"]
+        # Projects are created in, and assets looked up within, this workspace.
+        workspace = workspace_from_options(options)
 
         folder_id: str = options["folder_id"] or settings.SMARTSHEET_SNAPSHOTS_FOLDER_ID
         if not folder_id:
@@ -305,6 +310,7 @@ class Command(BaseCommand):
             # --------------------------------------------------------------
             if not dry_run:
                 project, project_created = Project.objects.get_or_create(
+                    workspace=workspace,
                     job_id=job_id,
                     defaults={"name": project_name},
                 )
@@ -435,7 +441,7 @@ class Command(BaseCommand):
                     continue
 
                 try:
-                    asset = Asset.objects.get(type_id=asset_id)
+                    asset = Asset.objects.get(workspace=workspace, type_id=asset_id)
                 except Asset.DoesNotExist:
                     self.stdout.write(
                         self.style.WARNING(

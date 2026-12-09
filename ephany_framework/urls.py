@@ -15,61 +15,55 @@ from drf_spectacular.views import (
 from access.views import (
     CustomAuthToken, MembershipViewSet, WorkspaceViewSet)
 
-from assets.views import (
-    AssetViewSet,
-    AssetCategoryViewSet,
-    AssetFileViewSet,
-    ManufacturerViewSet,
-    AssetAttributeViewSet,
-    AssetAttributeChoiceViewSet,
-    PrototypeViewSet,
-    PrototypeItemViewSet,
-    VendorViewSet,
-    VendorProductViewSet,
-)
-
-from projects.views import (
-    ProjectViewSet,
-    SiteViewSet,
-    SnapshotViewSet,
-    AssetInstanceViewSet
-)
-
+from assets import views as assets_views
+from projects import views as projects_views
 from users.views import UserViewSet
+
+# What a workspace owns, by route name. Listed once and registered twice:
+# under /api/workspaces/{workspace_slug}/, and as the old read-only routes.
+CONTENT_ROUTES = [
+    # Assets
+    ('assets', assets_views.AssetViewSet, assets_views.LegacyAssetViewSet),
+    ('categories', assets_views.AssetCategoryViewSet, assets_views.LegacyAssetCategoryViewSet),
+    ('manufacturers', assets_views.ManufacturerViewSet, assets_views.LegacyManufacturerViewSet),
+    ('attributes', assets_views.AssetAttributeViewSet, assets_views.LegacyAssetAttributeViewSet),
+    ('attribute-choices', assets_views.AssetAttributeChoiceViewSet,
+     assets_views.LegacyAssetAttributeChoiceViewSet),
+    ('files', assets_views.AssetFileViewSet, assets_views.LegacyAssetFileViewSet),
+    ('vendors', assets_views.VendorViewSet, assets_views.LegacyVendorViewSet),
+    ('vendor-products', assets_views.VendorProductViewSet,
+     assets_views.LegacyVendorProductViewSet),
+    ('prototypes', assets_views.PrototypeViewSet, assets_views.LegacyPrototypeViewSet),
+    ('prototype-items', assets_views.PrototypeItemViewSet,
+     assets_views.LegacyPrototypeItemViewSet),
+    # Projects
+    ('sites', projects_views.SiteViewSet, projects_views.LegacySiteViewSet),
+    ('projects', projects_views.ProjectViewSet, projects_views.LegacyProjectViewSet),
+    ('snapshots', projects_views.SnapshotViewSet, projects_views.LegacySnapshotViewSet),
+    ('instances', projects_views.AssetInstanceViewSet, projects_views.LegacyAssetInstanceViewSet),
+]
 
 # --- Router Config ---
 router = DefaultRouter()
 
-# Assets
-router.register(r'assets', AssetViewSet)
-router.register(r'categories', AssetCategoryViewSet)
-router.register(r'manufacturers', ManufacturerViewSet)
-router.register(r'attributes', AssetAttributeViewSet)
-router.register(r'attribute-choices', AssetAttributeChoiceViewSet)  # New
-router.register(r'files', AssetFileViewSet)
-router.register(r'vendors', VendorViewSet)
-router.register(r'vendor-products', VendorProductViewSet)
-router.register(r'prototypes', PrototypeViewSet)
-router.register(r'prototype-items', PrototypeItemViewSet)
+# Everything that belongs to one workspace hangs off its slug:
+# /api/workspaces/{workspace_slug}/assets/, .../members/ and so on. A
+# SimpleRouter, because a DefaultRouter would add an API root at
+# /api/workspaces/{slug}/ and shadow the workspace's own detail route.
+workspace_router = SimpleRouter()
+workspace_router.register(r'members', MembershipViewSet, basename='workspace-member')
 
-# Projects
-router.register(r'sites', SiteViewSet)
-router.register(r'projects', ProjectViewSet)
-router.register(r'snapshots', SnapshotViewSet)
-router.register(r'instances', AssetInstanceViewSet)
+for prefix, viewset, legacy_viewset in CONTENT_ROUTES:
+    # Deprecated: read-only, open workspace only. Kept for the Revit plugin
+    # and the sync scripts; remove once they use the workspace routes.
+    router.register(prefix, legacy_viewset)
+    workspace_router.register(prefix, viewset, basename=f'workspace-{prefix}')
 
 # Users
 router.register(r'users', UserViewSet)
 
 # Workspaces
 router.register(r'workspaces', WorkspaceViewSet)
-
-# Everything that belongs to one workspace hangs off its slug:
-# /api/workspaces/{workspace_slug}/members/. A SimpleRouter, because a
-# DefaultRouter would add an API root at /api/workspaces/{slug}/ and shadow
-# the workspace's own detail route.
-workspace_router = SimpleRouter()
-workspace_router.register(r'members', MembershipViewSet, basename='workspace-member')
 
 urlpatterns = [
     path('', RedirectView.as_view(url='admin/', permanent=False), name='index'),

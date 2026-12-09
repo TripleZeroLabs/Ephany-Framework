@@ -15,6 +15,7 @@ from collections import Counter
 
 from rest_framework import serializers
 
+from access.content import WorkspaceScopedSerializer
 from assets.models import Prototype
 
 # What a single line of the report means.
@@ -174,7 +175,7 @@ class SnapshotDriftSerializer(serializers.Serializer):
 
 # --- Instantiation ----------------------------------------------------------
 
-class InstantiateRequestSerializer(serializers.Serializer):
+class InstantiateRequestSerializer(WorkspaceScopedSerializer, serializers.Serializer):
     """Body for POST /api/projects/{id}/instantiate/."""
 
     prototype = serializers.PrimaryKeyRelatedField(

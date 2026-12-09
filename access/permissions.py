@@ -10,7 +10,7 @@ key credentials compose instead of competing.
 from django.conf import settings
 from rest_framework import exceptions, permissions
 
-from .models import APIClient, Membership
+from .models import APIClient, Membership, Role
 
 
 class HasAPIKeyOrAuthenticated(permissions.BasePermission):
@@ -60,15 +60,41 @@ class IsWorkspaceMember(permissions.BasePermission):
     does not exist. Answering 403 instead would let anyone discover which
     workspace names are taken by trying them.
 
-    List after IsAuthenticated: this needs a real user. There is no superuser
-    bypass — through the API a superuser sees the workspaces they belong to,
-    like anyone else. The Django admin is where they see everything.
+    There is no superuser bypass — through the API a superuser sees the
+    workspaces they belong to, like anyone else. The Django admin is where
+    they see everything. Nor does API_ALLOW_ANONYMOUS apply: a workspace
+    route always needs to know who is asking.
+
+    An API key is accepted when it is assigned to this workspace, and acts as
+    an editor: it can read and write content but is not a person, so it gets
+    a membership that is never saved and cannot manage members. Views that
+    need a real user list IsAuthenticated before this.
     """
 
     def has_permission(self, request, view):
+        slug = view.kwargs.get("workspace_slug")
+
+        if isinstance(request.auth, APIClient):
+            client = request.auth
+            if client.workspace_id is None:
+                # Says the same thing whatever the slug, so it confirms
+                # nothing about which workspaces exist.
+                raise exceptions.PermissionDenied(
+                    "This API key is not assigned to a workspace. Assign one "
+                    "to it, or use the top-level routes, which are read-only."
+                )
+            if client.workspace.slug != slug:
+                raise exceptions.NotFound()
+            view.workspace = client.workspace
+            view.membership = Membership(workspace=client.workspace, role=Role.EDITOR)
+            return True
+
+        if not (request.user and request.user.is_authenticated):
+            return False  # 401: no credential at all
+
         membership = (
             Membership.objects.select_related("workspace")
-            .filter(workspace__slug=view.kwargs.get("workspace_slug"), user=request.user)
+            .filter(workspace__slug=slug, user=request.user)
             .first()
         )
         if membership is None:
@@ -77,3 +103,17 @@ class IsWorkspaceMember(permissions.BasePermission):
         view.workspace = membership.workspace
         view.membership = membership
         return True
+
+
+class ViewerReadOnly(permissions.BasePermission):
+    """
+    Viewers read; editors and admins write. List after IsWorkspaceMember.
+
+    A refused write is a 403, not a 404. The caller is a member and can see
+    the row, so the honest answer is that they may not change it.
+    """
+
+    message = "Viewers cannot change a workspace's content."
+
+    def has_permission(self, request, view):
+        return request.method in permissions.SAFE_METHODS or view.membership.can_edit

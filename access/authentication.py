@@ -54,7 +54,7 @@ class APIKeyAuthentication(BaseAuthentication):
             return None
 
         try:
-            client = APIClient.objects.get(key=key, is_active=True)
+            client = APIClient.objects.select_related("workspace").get(key=key, is_active=True)
         except APIClient.DoesNotExist:
             # 403, not 401, to preserve the contract the README has always
             # documented: a *missing* credential is 401, a *bad* one is 403.

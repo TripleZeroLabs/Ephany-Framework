@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Membership, Workspace
+from .models import APIClient, Membership, Workspace
 
 
 class MembershipInline(admin.TabularInline):
@@ -46,3 +46,19 @@ class MembershipAdmin(admin.ModelAdmin):
     list_filter = ("role", "workspace")
     search_fields = ("user__username", "user__email", "workspace__name")
     autocomplete_fields = ["user", "workspace"]
+
+
+@admin.register(APIClient)
+class APIClientAdmin(admin.ModelAdmin):
+    """
+    Where a key is given a workspace, or switched off.
+
+    The key itself is shown once the client is saved and cannot be edited: it
+    is generated, and changing it by hand would only ever be a mistake.
+    """
+
+    list_display = ("name", "workspace", "is_active", "created_at")
+    list_filter = ("is_active", "workspace")
+    search_fields = ("name",)
+    readonly_fields = ("key", "created_at")
+    autocomplete_fields = ["workspace"]

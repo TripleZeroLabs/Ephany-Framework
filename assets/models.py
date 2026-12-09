@@ -3,6 +3,9 @@ import re
 from django.db import models
 from django.core.exceptions import ValidationError
 
+from access.models import WorkspaceOwned
+from access.scoping import require_same_workspace
+
 
 def manufacturer_logo_path(instance, filename):
     """
@@ -25,23 +28,28 @@ def asset_catalog_img_path(instance, filename):
     return os.path.join('assets', pk, filename)
 
 
-class Manufacturer(models.Model):
+class Manufacturer(WorkspaceOwned):
     """
     Represents the manufacturer of an asset.
     """
-    name = models.CharField(max_length=255, unique=True)
+    name = models.CharField(max_length=255)
     url = models.URLField(blank=True, verbose_name="Company Website")
     logo = models.ImageField(upload_to=manufacturer_logo_path, blank=True, null=True)
 
     class Meta:
-        # name is unique, so this is already a total order.
-        ordering = ['name']
+        # Unique within a workspace, not across the system: two workspaces
+        # can each have their own.
+        constraints = [
+            models.UniqueConstraint(fields=["workspace", "name"], name="manufacturer_name_per_workspace")
+        ]
+        # Ends in a unique field so pagination cannot repeat or drop rows.
+        ordering = ['name', 'id']
 
     def __str__(self):
         return self.name
 
 
-class AssetFile(models.Model):
+class AssetFile(WorkspaceOwned):
     """
     Represents external files associated with an asset, such as datasheets,
     CAD drawings, or BIM families.
@@ -70,22 +78,28 @@ class AssetFile(models.Model):
         return f"{self.get_category_display()}: {self.file.name}"
 
 
-class AssetCategory(models.Model):
+class AssetCategory(WorkspaceOwned):
     """
     High-level categorization for organizing assets (e.g., Refrigerators, Ovens, Sinks).
     """
-    name = models.CharField(max_length=100, unique=True)
+    name = models.CharField(max_length=100)
     description = models.TextField(blank=True)
 
     class Meta:
         verbose_name_plural = "Asset Categories"
-        ordering = ['name']
+        # Unique within a workspace, not across the system: two workspaces
+        # can each have their own.
+        constraints = [
+            models.UniqueConstraint(fields=["workspace", "name"], name="category_name_per_workspace")
+        ]
+        # Ends in a unique field so pagination cannot repeat or drop rows.
+        ordering = ['name', 'id']
 
     def __str__(self):
         return self.name
 
 
-class AssetAttribute(models.Model):
+class AssetAttribute(WorkspaceOwned):
     """
     Defines the schema for dynamic 'custom_fields' on Assets.
     Enforces data types and units for interoperability with external tools like Revit.
@@ -131,7 +145,6 @@ class AssetAttribute(models.Model):
 
     name = models.CharField(
         max_length=50,
-        unique=True,
         help_text="Key name. Must be lowercase, use underscores, and have no special characters (e.g., 'material_finish')."
     )
 
@@ -174,7 +187,13 @@ class AssetAttribute(models.Model):
 
     class Meta:
         verbose_name_plural = "Asset Attributes"
-        ordering = ['name']
+        # Unique within a workspace, not across the system: two workspaces
+        # can each have their own.
+        constraints = [
+            models.UniqueConstraint(fields=["workspace", "name"], name="attribute_name_per_workspace")
+        ]
+        # Ends in a unique field so pagination cannot repeat or drop rows.
+        ordering = ['name', 'id']
 
     def __str__(self):
         return f"{self.name} ({self.get_scope_display()})"
@@ -184,6 +203,8 @@ class AssetAttributeChoice(models.Model):
     """
     Defines allowed choices for an AssetAttribute of type 'choice'.
     """
+    WORKSPACE_PATH = "attribute__workspace"
+
     attribute = models.ForeignKey(
         AssetAttribute,
         on_delete=models.CASCADE,
@@ -234,6 +255,8 @@ class AssetComponent(models.Model):
     Components can be marked as optional (e.g., shelves that can be added per AssetInstance)
     or required (e.g., bolts that are always needed).
     """
+    WORKSPACE_PATH = "parent_asset__workspace"
+
     parent_asset = models.ForeignKey(
         'Asset',
         on_delete=models.CASCADE,
@@ -264,6 +287,8 @@ class AssetComponent(models.Model):
     def clean(self):
         """Prevent an asset from being a component of itself."""
         super().clean()
+        if self.parent_asset_id and self.child_asset_id:
+            require_same_workspace(self.parent_asset.workspace_id, child_asset=self.child_asset)
         if self.parent_asset and self.child_asset:
             # Check if they're the same object (by pk or by reference)
             if (self.parent_asset.pk and self.child_asset.pk and 
@@ -287,13 +312,13 @@ class AssetComponent(models.Model):
         return f"{self.parent_asset.name} → {self.child_asset.name} (x{self.quantity_required}){optional_text}"
 
 
-class Asset(models.Model):
+class Asset(WorkspaceOwned):
     """
     The core product entity in the catalog.
     Supports dynamic extensibility via 'custom_fields' validated against AssetAttribute definitions.
     Can be an assembly containing other assets as components.
     """
-    type_id = models.CharField(max_length=100, unique=True, verbose_name="Type ID")
+    type_id = models.CharField(max_length=100, verbose_name="Type ID")
     manufacturer = models.ForeignKey(Manufacturer, on_delete=models.CASCADE, related_name='assets')
     category = models.ForeignKey(
         AssetCategory,
@@ -332,8 +357,13 @@ class Asset(models.Model):
     uploaded_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        # Unique within a workspace, not across the system: two workspaces
+        # can each have their own.
+        constraints = [
+            models.UniqueConstraint(fields=["workspace", "type_id"], name="asset_type_id_per_workspace")
+        ]
         # Ends in a unique field so pagination cannot repeat or drop rows.
-        ordering = ['name', 'type_id']
+        ordering = ['name', 'type_id', 'id']
 
     def clean(self):
         """
@@ -341,9 +371,18 @@ class Asset(models.Model):
         Normalizes keys to snake_case and ensures value types match definitions.
         """
         super().clean()
+        require_same_workspace(
+            self.workspace_id,
+            manufacturer=self.manufacturer if self.manufacturer_id else None,
+            category=self.category if self.category_id else None,
+        )
         if self.custom_fields:
-            # Cache allowed attributes for validation
-            defined_attributes = {attr.name: attr.data_type for attr in AssetAttribute.objects.all()}
+            # The schema is the workspace's own: another workspace may define
+            # the same key with a different type, or not at all.
+            defined_attributes = {
+                attr.name: attr.data_type
+                for attr in AssetAttribute.objects.filter(workspace_id=self.workspace_id)
+            }
             normalized_data = {}
 
             for key, value in self.custom_fields.items():
@@ -385,7 +424,7 @@ class Asset(models.Model):
                     else:
                         allowed_values = list(
                             AssetAttributeChoice.objects
-                            .filter(attribute__name=new_key)
+                            .filter(attribute__name=new_key, attribute__workspace_id=self.workspace_id)
                             .values_list('value', flat=True)
                         )
                         if value not in allowed_values:
@@ -399,7 +438,7 @@ class Asset(models.Model):
                     else:
                         allowed_values = list(
                             AssetAttributeChoice.objects
-                            .filter(attribute__name=new_key)
+                            .filter(attribute__name=new_key, attribute__workspace_id=self.workspace_id)
                             .values_list('value', flat=True)
                         )
                         invalid = [v for v in value if v not in allowed_values]
@@ -422,7 +461,7 @@ class Asset(models.Model):
         return f"{self.manufacturer.name} {self.model} ({self.type_id})"
 
 
-class Vendor(models.Model):
+class Vendor(WorkspaceOwned):
     """
     Represents a third-party supplier or distributor.
     """
@@ -443,6 +482,8 @@ class VendorProduct(models.Model):
     Represents the commercial details of an Asset when sold by a specific Vendor.
     Allows for multiple vendors to sell the same base Asset at different prices/SKUs.
     """
+    WORKSPACE_PATH = "vendor__workspace"
+
     asset = models.ForeignKey(Asset, on_delete=models.CASCADE, related_name='vendor_products')
     vendor = models.ForeignKey(Vendor, on_delete=models.CASCADE, related_name='products')
 
@@ -459,10 +500,15 @@ class VendorProduct(models.Model):
         # No meaningful display order; id keeps it stable without adding joins.
         ordering = ['id']
 
+    def clean(self):
+        super().clean()
+        if self.vendor_id and self.asset_id:
+            require_same_workspace(self.vendor.workspace_id, asset=self.asset)
+
     def __str__(self):
         return f"{self.vendor.name} - {self.asset.name} (${self.cost})"
 
-class Prototype(models.Model):
+class Prototype(WorkspaceOwned):
     """
     A versioned standard kit of parts.
 
@@ -498,7 +544,11 @@ class Prototype(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        unique_together = ["code", "version"]
+        # Unique within a workspace, not across the system: two workspaces
+        # can each have their own.
+        constraints = [
+            models.UniqueConstraint(fields=["workspace", "code", "version"], name="prototype_version_per_workspace")
+        ]
         # Ends in a unique field so pagination cannot repeat or drop rows.
         ordering = ["code", "version", "id"]
 
@@ -518,6 +568,8 @@ class PrototypeItem(models.Model):
     Same shape as AssetComponent one level up - that says a rack contains two
     PDUs, this says a store contains fourteen shelving units.
     """
+    WORKSPACE_PATH = "prototype__workspace"
+
     prototype = models.ForeignKey(
         Prototype, on_delete=models.CASCADE, related_name="items"
     )
@@ -550,6 +602,8 @@ class PrototypeItem(models.Model):
         the version field is for.
         """
         super().clean()
+        if self.prototype_id and self.asset_id:
+            require_same_workspace(self.prototype.workspace_id, asset=self.asset)
         if self.prototype_id and self.prototype.is_locked:
             raise ValidationError(
                 f"{self.prototype} is referenced by "

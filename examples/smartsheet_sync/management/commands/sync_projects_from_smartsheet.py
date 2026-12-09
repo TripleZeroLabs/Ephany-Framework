@@ -79,6 +79,8 @@ from datetime import date, datetime
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
+from access.commands import add_workspace_argument, workspace_from_options
+
 from projects.models import Project, Site
 
 # Everything that knows Smartsheet exists lives in client.py. Swap that module
@@ -219,10 +221,13 @@ class Command(BaseCommand):
             default=False,
             help="Preview changes without writing to the database.",
         )
+        add_workspace_argument(parser)
 
     def handle(self, *args, **options):
         api_key: str = options["api_key"]
         dry_run: bool = options["dry_run"]
+        # Projects are looked up, and sites created, within this workspace.
+        workspace = workspace_from_options(options)
 
         sheet_id: str = options["sheet_id"] or settings.SMARTSHEET_PROJECTS_SHEET_ID
         if not sheet_id:
@@ -294,7 +299,9 @@ class Command(BaseCommand):
             job_id = str(raw_job_id).strip()
 
             try:
-                project = Project.objects.select_related("site").get(job_id=job_id)
+                project = Project.objects.select_related("site").get(
+                    workspace=workspace, job_id=job_id
+                )
             except Project.DoesNotExist:
                 self.stdout.write(
                     self.style.WARNING(f"  SKIP: no Project with job_id='{job_id}'")
@@ -326,7 +333,9 @@ class Command(BaseCommand):
                 current_site_id = project.site.site_id if project.site else None
                 if raw_site_id != current_site_id:
                     if not dry_run:
-                        site, site_created = Site.objects.get_or_create(site_id=raw_site_id)
+                        site, site_created = Site.objects.get_or_create(
+                            workspace=workspace, site_id=raw_site_id
+                        )
                         if site_created:
                             self.stdout.write(f"  [+] Created Site: {raw_site_id}")
                     direct_changes["_site_id_value"] = raw_site_id  # internal tracking
@@ -441,7 +450,9 @@ class Command(BaseCommand):
 
                 # Resolve site FK
                 if site_id_value:
-                    site, _ = Site.objects.get_or_create(site_id=site_id_value)
+                    site, _ = Site.objects.get_or_create(
+                        workspace=workspace, site_id=site_id_value
+                    )
                     project.site = site
                     update_fields.append("site")
 

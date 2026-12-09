@@ -16,10 +16,17 @@ import warnings
 from django.core.paginator import UnorderedObjectListWarning
 from django.test import TestCase, override_settings
 
+from access.models import Workspace
+
 from assets.models import Asset, AssetCategory, Manufacturer, Vendor
-from ephany_framework.urls import router
+from ephany_framework.urls import router, workspace_router
 
 OPEN_API = {"API_ALLOW_ANONYMOUS": True}
+
+
+def open_workspace():
+    """Where these tests keep their data: the old top-level routes read it."""
+    return Workspace.objects.open()
 
 
 def page_ids(client, url):
@@ -33,12 +40,12 @@ class PaginationStabilityTests(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        manufacturer = Manufacturer.objects.create(name="Acme")
-        category = AssetCategory.objects.create(name="Shelving")
+        manufacturer = Manufacturer.objects.create(workspace=open_workspace(), name="Acme")
+        category = AssetCategory.objects.create(workspace=open_workspace(), name="Shelving")
         # Every asset shares a name, so `?ordering=name` is one giant tie and
         # only the tiebreaker decides the order.
         for i in range(10):
-            Asset.objects.create(
+            Asset.objects.create(workspace=open_workspace(),
                 type_id=f"TYPE-{i:03d}",
                 manufacturer=manufacturer,
                 category=category,
@@ -103,7 +110,8 @@ class EveryListEndpointIsTotallyOrderedTests(TestCase):
     def test_every_registered_viewset_orders_by_a_unique_field_last(self):
         offenders = []
 
-        for prefix, viewset, _ in router.registry:
+        # Both routers: the old top-level routes and the workspace ones.
+        for prefix, viewset, _ in [*router.registry, *workspace_router.registry]:
             queryset = viewset.queryset
             model = queryset.model
             ordering = list(queryset.query.order_by or model._meta.ordering or [])
@@ -137,8 +145,8 @@ class StableOrderingFilterTests(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        cls.manufacturer = Manufacturer.objects.create(name="Acme")
-        cls.vendor = Vendor.objects.create(name="Supplier")
+        cls.manufacturer = Manufacturer.objects.create(workspace=open_workspace(), name="Acme")
+        cls.vendor = Vendor.objects.create(workspace=open_workspace(), name="Supplier")
 
     @staticmethod
     def _ordering_for(query_string, ordering_fields=("name", "id")):
@@ -174,7 +182,7 @@ class StableOrderingFilterTests(TestCase):
     def test_vendors_paginate_stably_despite_duplicate_names(self):
         """Vendor.name is not unique, unlike most display fields here."""
         for _ in range(6):
-            Vendor.objects.create(name="Same Vendor")
+            Vendor.objects.create(workspace=open_workspace(), name="Same Vendor")
 
         seen = []
         for page in (1, 2, 3, 4):

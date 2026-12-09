@@ -4,7 +4,7 @@ from rest_framework.decorators import action
 from rest_framework.filters import SearchFilter
 from rest_framework.response import Response
 from ephany_framework.filters import StableOrderingFilter
-from django_filters.rest_framework import DjangoFilterBackend
+from access.content import WorkspaceContentMixin, WorkspaceFilterBackend, legacy
 from django.db.models import Max
 
 from .drift import (
@@ -18,7 +18,7 @@ from .models import Project, Site, Snapshot, AssetInstance
 from .serializers import ProjectSerializer, SiteSerializer, SnapshotSerializer, AssetInstanceSerializer
 
 
-class SiteViewSet(viewsets.ModelViewSet):
+class SiteViewSet(WorkspaceContentMixin, viewsets.ModelViewSet):
     """
     ViewSet for managing Sites.
     """
@@ -29,7 +29,7 @@ class SiteViewSet(viewsets.ModelViewSet):
     ordering_fields = ['site_id', 'name', 'created_at']
 
 
-class ProjectViewSet(viewsets.ModelViewSet):
+class ProjectViewSet(WorkspaceContentMixin, viewsets.ModelViewSet):
     """
     ViewSet for managing Projects.
 
@@ -41,7 +41,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
     ).all()
 
     serializer_class = ProjectSerializer
-    filter_backends = [DjangoFilterBackend, SearchFilter, StableOrderingFilter]
+    filter_backends = [WorkspaceFilterBackend, SearchFilter, StableOrderingFilter]
     filterset_fields = ['status', 'site']
     search_fields = ['job_id', 'name', 'site__site_id', 'city']
 
@@ -62,10 +62,14 @@ and custom fields."""
         responses={201: InstantiateResponseSerializer},
     )
     @action(detail=True, methods=["post"])
-    def instantiate(self, request, pk=None):
+    def instantiate(self, request, pk=None, **kwargs):
         """Create a snapshot on this project from a prototype."""
         project = self.get_object()
-        form = InstantiateRequestSerializer(data=request.data)
+        # The context carries the workspace, which is what stops the
+        # prototype being one from another workspace.
+        form = InstantiateRequestSerializer(
+            data=request.data, context=self.get_serializer_context()
+        )
         form.is_valid(raise_exception=True)
         data = form.validated_data
 
@@ -112,7 +116,7 @@ and custom fields."""
     ]
 
 
-class SnapshotViewSet(viewsets.ModelViewSet):
+class SnapshotViewSet(WorkspaceContentMixin, viewsets.ModelViewSet):
     """
     ViewSet for Project Snapshots.
 
@@ -120,7 +124,7 @@ class SnapshotViewSet(viewsets.ModelViewSet):
     """
     queryset = Snapshot.objects.select_related('project', 'prototype').all()
     serializer_class = SnapshotSerializer
-    filter_backends = [DjangoFilterBackend, StableOrderingFilter]
+    filter_backends = [WorkspaceFilterBackend, StableOrderingFilter]
     filterset_fields = ['project', 'prototype']
 
     @extend_schema(
@@ -145,7 +149,7 @@ measure against, which is a different answer from "no differences"."""
         responses={200: SnapshotDriftSerializer},
     )
     @action(detail=True, methods=["get"])
-    def drift(self, request, pk=None):
+    def drift(self, request, pk=None, **kwargs):
         """Expected versus actual, against this snapshot's own standard."""
         result = snapshot_drift(self.get_object())
         if result is None:
@@ -157,7 +161,7 @@ measure against, which is a different answer from "no differences"."""
         return Response(SnapshotDriftSerializer(result).data, status=status.HTTP_200_OK)
 
 
-class AssetInstanceViewSet(viewsets.ModelViewSet):
+class AssetInstanceViewSet(WorkspaceContentMixin, viewsets.ModelViewSet):
     """
     ViewSet for AssetInstances.
 
@@ -190,7 +194,7 @@ class AssetInstanceViewSet(viewsets.ModelViewSet):
     ).all()
 
     serializer_class = AssetInstanceSerializer
-    filter_backends = [DjangoFilterBackend, SearchFilter]
+    filter_backends = [WorkspaceFilterBackend, SearchFilter]
     filterset_fields = ['snapshot', 'asset']
     search_fields = [
         'asset__name',
@@ -199,3 +203,14 @@ class AssetInstanceViewSet(viewsets.ModelViewSet):
         'location',
         'custom_fields'
     ]
+
+
+# --- Old top-level routes -----------------------------------------------------
+#
+# Read-only twins of the viewsets above, fixed to the open workspace. See
+# LegacyOpenWorkspaceMixin for why they exist and when they can go.
+
+LegacySiteViewSet = legacy(SiteViewSet)
+LegacyProjectViewSet = legacy(ProjectViewSet)
+LegacySnapshotViewSet = legacy(SnapshotViewSet)
+LegacyAssetInstanceViewSet = legacy(AssetInstanceViewSet)

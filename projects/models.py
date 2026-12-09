@@ -1,14 +1,16 @@
 from django.db import models
 from django.core.exceptions import ValidationError
+from access.models import WorkspaceOwned
+from access.scoping import require_same_workspace
 from assets.models import Asset, AssetComponent, Prototype
 
 
-class Site(models.Model):
+class Site(WorkspaceOwned):
     """
     A physical site that one or more Projects belong to.
     site_id is a user-defined identifier (not the database PK).
     """
-    site_id = models.CharField(max_length=100, unique=True, verbose_name="Site ID")
+    site_id = models.CharField(max_length=100, verbose_name="Site ID")
     name = models.CharField(max_length=200, blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
@@ -18,10 +20,16 @@ class Site(models.Model):
         return self.site_id if not self.name else f"{self.site_id} — {self.name}"
 
     class Meta:
-        ordering = ['site_id']
+        # Unique within a workspace, not across the system: two workspaces
+        # can each have their own.
+        constraints = [
+            models.UniqueConstraint(fields=["workspace", "site_id"], name="site_id_per_workspace")
+        ]
+        # Ends in a unique field so pagination cannot repeat or drop rows.
+        ordering = ['site_id', 'id']
 
 
-class Project(models.Model):
+class Project(WorkspaceOwned):
 
     # Status choices
     STATUS_RED = 'red'
@@ -37,7 +45,7 @@ class Project(models.Model):
     ]
 
     # Core identity
-    job_id = models.CharField(max_length=50, unique=True)
+    job_id = models.CharField(max_length=50)
     name = models.CharField(max_length=200)
     description = models.TextField(blank=True, null=True)
     portfolio_img = models.ImageField(upload_to='project_thumbnails/', blank=True, null=True)
@@ -76,8 +84,17 @@ class Project(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        # job_id is unique, so this is already a total order.
-        ordering = ['job_id']
+        # Unique within a workspace, not across the system: two workspaces
+        # can each have their own.
+        constraints = [
+            models.UniqueConstraint(fields=["workspace", "job_id"], name="project_job_id_per_workspace")
+        ]
+        # Ends in a unique field so pagination cannot repeat or drop rows.
+        ordering = ['job_id', 'id']
+
+    def clean(self):
+        super().clean()
+        require_same_workspace(self.workspace_id, site=self.site if self.site_id else None)
 
     def __str__(self):
         return f"{self.job_id} - {self.name}"
@@ -93,6 +110,8 @@ class Snapshot(models.Model):
     standard it actually claimed to implement, and earlier phases stay correct
     when a later one re-baselines.
     """
+    WORKSPACE_PATH = "project__workspace"
+
     project = models.ForeignKey(Project, related_name='snapshots', on_delete=models.CASCADE)
     name = models.CharField(max_length=200)
     date = models.DateField()
@@ -114,11 +133,18 @@ class Snapshot(models.Model):
         # Ends in a unique field so pagination cannot repeat or drop rows.
         ordering = ['-date', 'id']
 
+    def clean(self):
+        super().clean()
+        if self.project_id and self.prototype_id:
+            require_same_workspace(self.project.workspace_id, prototype=self.prototype)
+
 
 class AssetInstance(models.Model):
     """
     An occurrence of a library Asset within a specific Snapshot of a Project.
     """
+    WORKSPACE_PATH = "snapshot__project__workspace"
+
     snapshot = models.ForeignKey(Snapshot, related_name='instances', on_delete=models.CASCADE)
     asset = models.ForeignKey(Asset, related_name='instances', on_delete=models.PROTECT)
 
@@ -135,6 +161,11 @@ class AssetInstance(models.Model):
         # No meaningful display order; id keeps pagination stable.
         ordering = ['id']
 
+    def clean(self):
+        super().clean()
+        if self.snapshot_id and self.asset_id:
+            require_same_workspace(self.snapshot.project.workspace_id, asset=self.asset)
+
     def __str__(self):
         return f"{self.asset.name} in {self.snapshot.project.name}"
 
@@ -145,6 +176,8 @@ class AssetComponentInstance(models.Model):
     Only optional AssetComponents can be added to AssetInstances.
     Allows tracking which optional components are actually included in each instance.
     """
+    WORKSPACE_PATH = "asset_instance__snapshot__project__workspace"
+
     asset_instance = models.ForeignKey(
         AssetInstance,
         on_delete=models.CASCADE,

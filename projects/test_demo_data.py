@@ -14,6 +14,8 @@ import datetime
 from django.core.management import call_command
 from django.test import TestCase
 
+from access.models import Workspace
+
 from assets.models import (
     Asset,
     AssetAttribute,
@@ -25,6 +27,11 @@ from assets.models import (
 )
 from projects.demo_data import DEMO_TAG, PROTOTYPES, SITES, clear_demo_data
 from projects.models import AssetInstance, Project, Site, Snapshot
+
+
+def open_workspace():
+    """Where these tests keep their data: the old top-level routes read it."""
+    return Workspace.objects.open()
 
 
 class SeedDemoTests(TestCase):
@@ -104,7 +111,7 @@ class ClearDemoTests(TestCase):
         asset built on it too — silently, with the right exit code.
         """
         manufacturer = Manufacturer.objects.get(name="Aurora Systems")
-        mine = Asset.objects.create(
+        mine = Asset.objects.create(workspace=open_workspace(),
             type_id="MY-001", manufacturer=manufacturer, model="M", name="Mine"
         )
 
@@ -116,8 +123,8 @@ class ClearDemoTests(TestCase):
     def test_keeps_a_category_a_user_asset_depends_on(self):
         """Category is SET_NULL, so the loss is quieter: the asset survives, mis-filed."""
         category = AssetCategory.objects.get(name="Displays")
-        manufacturer = Manufacturer.objects.create(name="Mine Ltd")
-        mine = Asset.objects.create(
+        manufacturer = Manufacturer.objects.create(workspace=open_workspace(), name="Mine Ltd")
+        mine = Asset.objects.create(workspace=open_workspace(),
             type_id="MY-002", manufacturer=manufacturer, category=category,
             model="M", name="Mine",
         )
@@ -129,7 +136,7 @@ class ClearDemoTests(TestCase):
 
     def test_keeps_a_site_a_user_project_uses(self):
         site = Site.objects.get(site_id="RTL-001")
-        Project.objects.create(job_id="MY-JOB", name="Mine", site=site)
+        Project.objects.create(workspace=open_workspace(), job_id="MY-JOB", name="Mine", site=site)
 
         clear_demo_data()
 
@@ -138,7 +145,7 @@ class ClearDemoTests(TestCase):
 
     def test_keeps_a_prototype_a_user_snapshot_is_measured_against(self):
         prototype = Prototype.objects.get(code="RTL-STD", version="2024.1")
-        project = Project.objects.create(job_id="MY-JOB", name="Mine")
+        project = Project.objects.create(workspace=open_workspace(), job_id="MY-JOB", name="Mine")
         Snapshot.objects.create(
             project=project, name="Mine", date=datetime.date(2026, 1, 1), prototype=prototype
         )
@@ -151,7 +158,7 @@ class ClearDemoTests(TestCase):
     def test_keeps_an_asset_a_user_instance_points_at(self):
         """AssetInstance.asset is PROTECT — deleting would raise, not cascade."""
         asset = Asset.objects.get(type_id="DSP-055")
-        project = Project.objects.create(job_id="MY-JOB", name="Mine")
+        project = Project.objects.create(workspace=open_workspace(), job_id="MY-JOB", name="Mine")
         snapshot = Snapshot.objects.create(
             project=project, name="Mine", date=datetime.date(2026, 1, 1)
         )
@@ -164,7 +171,7 @@ class ClearDemoTests(TestCase):
     def test_explains_everything_it_keeps(self):
         """A silent skip is indistinguishable from a bug."""
         manufacturer = Manufacturer.objects.get(name="Aurora Systems")
-        Asset.objects.create(type_id="MY-003", manufacturer=manufacturer, model="M", name="Mine")
+        Asset.objects.create(workspace=open_workspace(), type_id="MY-003", manufacturer=manufacturer, model="M", name="Mine")
 
         _deleted, kept = clear_demo_data()
 
@@ -177,7 +184,7 @@ class ClearDemoTests(TestCase):
         different wording — only the first is something to act on.
         """
         prototype = Prototype.objects.get(code="RTL-STD", version="2024.1")
-        project = Project.objects.create(job_id="MY-JOB", name="Mine")
+        project = Project.objects.create(workspace=open_workspace(), job_id="MY-JOB", name="Mine")
         Snapshot.objects.create(
             project=project, name="Mine", date=datetime.date(2026, 1, 1), prototype=prototype
         )
@@ -205,7 +212,7 @@ class ClearDemoTests(TestCase):
 
     def test_seed_demo_flush_uses_the_same_safe_teardown(self):
         manufacturer = Manufacturer.objects.get(name="Aurora Systems")
-        mine = Asset.objects.create(
+        mine = Asset.objects.create(workspace=open_workspace(),
             type_id="MY-004", manufacturer=manufacturer, model="M", name="Mine"
         )
 
@@ -220,11 +227,11 @@ class PrototypeModelTests(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        cls.manufacturer = Manufacturer.objects.create(name="Acme")
-        cls.asset = Asset.objects.create(
+        cls.manufacturer = Manufacturer.objects.create(workspace=open_workspace(), name="Acme")
+        cls.asset = Asset.objects.create(workspace=open_workspace(),
             type_id="A-1", manufacturer=cls.manufacturer, model="M", name="Thing"
         )
-        cls.prototype = Prototype.objects.create(code="STD", version="1.0", name="Standard")
+        cls.prototype = Prototype.objects.create(workspace=open_workspace(), code="STD", version="1.0", name="Standard")
 
     def test_unreferenced_prototype_is_editable(self):
         self.assertFalse(self.prototype.is_locked)
@@ -238,7 +245,7 @@ class PrototypeModelTests(TestCase):
         """
         from django.core.exceptions import ValidationError
 
-        project = Project.objects.create(job_id="J-1", name="Project")
+        project = Project.objects.create(workspace=open_workspace(), job_id="J-1", name="Project")
         Snapshot.objects.create(
             project=project, name="As-Built", date=datetime.date(2026, 1, 1),
             prototype=self.prototype,
@@ -249,11 +256,76 @@ class PrototypeModelTests(TestCase):
             PrototypeItem.objects.create(prototype=self.prototype, asset=self.asset, quantity=1)
 
     def test_versions_of_one_standard_are_separate_records(self):
-        other = Prototype.objects.create(code="STD", version="2.0", name="Standard")
+        other = Prototype.objects.create(workspace=open_workspace(), code="STD", version="2.0", name="Standard")
         self.assertNotEqual(self.prototype.pk, other.pk)
 
     def test_code_and_version_together_are_unique(self):
         from django.db import IntegrityError
 
         with self.assertRaises(IntegrityError):
-            Prototype.objects.create(code="STD", version="1.0", name="Duplicate")
+            Prototype.objects.create(workspace=open_workspace(), code="STD", version="1.0", name="Duplicate")
+
+
+class DemoDataPerWorkspaceTests(TestCase):
+    """
+    The demo is recognised by name, and names are only unique per workspace.
+
+    Seeded into two workspaces, each must be removable without touching the
+    other. An unscoped teardown would match "Aurora Systems" in both.
+    """
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.acme = Workspace.objects.create(name="Acme")
+        call_command("seed_demo", verbosity=0)
+        call_command("seed_demo", "--workspace", "acme", verbosity=0)
+
+    def counts(self, workspace):
+        return {
+            "assets": Asset.objects.filter(workspace=workspace).count(),
+            "manufacturers": Manufacturer.objects.filter(workspace=workspace).count(),
+            "projects": Project.objects.filter(workspace=workspace).count(),
+            "sites": Site.objects.filter(workspace=workspace).count(),
+            "prototypes": Prototype.objects.filter(workspace=workspace).count(),
+            "instances": AssetInstance.objects.filter(
+                snapshot__project__workspace=workspace
+            ).count(),
+        }
+
+    def test_seeding_fills_each_workspace_separately(self):
+        self.assertEqual(self.counts(self.acme), self.counts(open_workspace()))
+        self.assertEqual(self.counts(self.acme)["sites"], len(SITES))
+
+    def test_nothing_seeded_links_across_workspaces(self):
+        self.assertFalse(
+            AssetInstance.objects.filter(snapshot__project__workspace=self.acme)
+            .exclude(asset__workspace=self.acme)
+            .exists()
+        )
+        self.assertFalse(
+            Asset.objects.filter(workspace=self.acme)
+            .exclude(manufacturer__workspace=self.acme)
+            .exists()
+        )
+        self.assertFalse(
+            PrototypeItem.objects.filter(prototype__workspace=self.acme)
+            .exclude(asset__workspace=self.acme)
+            .exists()
+        )
+
+    def test_clearing_one_workspace_leaves_the_other(self):
+        before = self.counts(self.acme)
+
+        clear_demo_data()
+
+        self.assertEqual(self.counts(open_workspace())["assets"], 0)
+        self.assertEqual(self.counts(self.acme), before)
+
+    def test_clear_demo_takes_a_workspace(self):
+        before = self.counts(open_workspace())
+
+        call_command("clear_demo", "--workspace", "acme", verbosity=0)
+
+        self.assertEqual(self.counts(self.acme)["projects"], 0)
+        self.assertEqual(self.counts(self.acme)["manufacturers"], 0)
+        self.assertEqual(self.counts(open_workspace()), before)

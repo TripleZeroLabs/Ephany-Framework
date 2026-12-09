@@ -15,22 +15,24 @@ from .models import (
     Vendor,
     VendorProduct,
 )
+from access.content import WorkspaceScopedSerializer
+from access.scoping import in_workspace
 from ephany_framework.utils import UnitConverter
 
 
-class ManufacturerSerializer(serializers.ModelSerializer):
+class ManufacturerSerializer(WorkspaceScopedSerializer, serializers.ModelSerializer):
     class Meta:
         model = Manufacturer
         fields = ['id', 'name', 'url', 'logo']
 
 
-class AssetCategorySerializer(serializers.ModelSerializer):
+class AssetCategorySerializer(WorkspaceScopedSerializer, serializers.ModelSerializer):
     class Meta:
         model = AssetCategory
         fields = ['id', 'name', 'description']
 
 
-class AssetAttributeChoiceSerializer(serializers.ModelSerializer):
+class AssetAttributeChoiceSerializer(WorkspaceScopedSerializer, serializers.ModelSerializer):
     class Meta:
         model = AssetAttributeChoice
         fields = ['id', 'value', 'order']
@@ -46,12 +48,36 @@ class AssetAttributeChoiceSerializer(serializers.ModelSerializer):
             # For create, the attribute is injected by the viewset via the serializer context
             attribute = self.context.get('attribute')
 
-        if attribute and attribute.data_type != AssetAttribute.AttributeType.CHOICE:
+        if attribute is None:
+            # Missing, unknown, or in another workspace: all the same answer.
+            attribute_id = self.context.get('attribute_id')
+            if attribute_id in (None, ''):
+                raise serializers.ValidationError({'attribute': 'This field is required.'})
+            raise serializers.ValidationError(
+                {'attribute': f'Invalid pk "{attribute_id}" - object does not exist.'}
+            )
+
+        choice_types = {
+            AssetAttribute.AttributeType.CHOICE,
+            AssetAttribute.AttributeType.MULTI_CHOICE,
+        }
+        if attribute.data_type not in choice_types:
             raise serializers.ValidationError(
                 f"Choices can only be added to attributes with data type 'Picklist'. "
                 f"'{attribute.name}' is of type '{attribute.get_data_type_display()}'."
             )
+        if AssetAttributeChoice.objects.filter(
+            attribute=attribute, value=attrs.get('value', getattr(self.instance, 'value', None))
+        ).exclude(pk=getattr(self.instance, 'pk', None)).exists():
+            raise serializers.ValidationError(
+                {'value': 'This attribute already has a choice with this value.'}
+            )
         return attrs
+
+    def create(self, validated_data):
+        # The attribute is not a serializer field: it is resolved by the view,
+        # within the workspace, and validate() has already refused its absence.
+        return super().create({**validated_data, 'attribute': self.context['attribute']})
 
     def get_inline_instances(self, request, obj=None):
         choice_types = {
@@ -73,7 +99,7 @@ class AssetAttributeChoiceSerializer(serializers.ModelSerializer):
     choice_count.short_description = 'Choices'
 
 
-class AssetAttributeSerializer(serializers.ModelSerializer):
+class AssetAttributeSerializer(WorkspaceScopedSerializer, serializers.ModelSerializer):
     choices = AssetAttributeChoiceSerializer(many=True, read_only=True)
 
     class Meta:
@@ -82,13 +108,13 @@ class AssetAttributeSerializer(serializers.ModelSerializer):
         read_only_fields = ['choices']
 
 
-class VendorSerializer(serializers.ModelSerializer):
+class VendorSerializer(WorkspaceScopedSerializer, serializers.ModelSerializer):
     class Meta:
         model = Vendor
         fields = ['id', 'name', 'website', 'contact_email']
 
 
-class VendorProductSerializer(serializers.ModelSerializer):
+class VendorProductSerializer(WorkspaceScopedSerializer, serializers.ModelSerializer):
     asset_id = serializers.PrimaryKeyRelatedField(
         queryset=Asset.objects.all(),
         source='asset',
@@ -116,7 +142,7 @@ class CategoryListSerializer(serializers.ModelSerializer):
         fields = ['id', 'name']
 
 
-class AssetFileSerializer(serializers.ModelSerializer):
+class AssetFileSerializer(WorkspaceScopedSerializer, serializers.ModelSerializer):
     category_display = serializers.CharField(source='get_category_display', read_only=True)
 
     class Meta:
@@ -140,7 +166,7 @@ class NestedAssetSerializer(serializers.ModelSerializer):
         ]
 
 
-class AssetComponentSerializer(serializers.ModelSerializer):
+class AssetComponentSerializer(WorkspaceScopedSerializer, serializers.ModelSerializer):
     """
     Serializer for AssetComponent (through model for assemblies).
     """
@@ -156,7 +182,7 @@ class AssetComponentSerializer(serializers.ModelSerializer):
         fields = ['id', 'child_asset_id', 'child_asset', 'quantity_required', 'can_add_per_instance']
 
 
-class AssetSerializer(serializers.ModelSerializer):
+class AssetSerializer(WorkspaceScopedSerializer, serializers.ModelSerializer):
     """
     Primary serializer for Asset instances.
     Handles unit conversion (metric/imperial) based on user settings.
@@ -239,6 +265,12 @@ class AssetSerializer(serializers.ModelSerializer):
             'component_data',
         ]
 
+    def _attributes(self):
+        """The attribute definitions of the workspace being written to."""
+        if self.workspace is None:
+            return AssetAttribute.objects.none()
+        return in_workspace(AssetAttribute.objects.all(), self.workspace)
+
     def _get_user_units(self):
         defaults = {'length': 'mm', 'area': 'sq_m', 'volume': 'cu_m', 'mass': 'kg'}
         request = self.context.get('request')
@@ -275,8 +307,10 @@ class AssetSerializer(serializers.ModelSerializer):
         input_keys = set(value.keys())
 
         # Query DB for these keys to see which ones exist
+        # This workspace's schema only: another workspace defining the same
+        # key does not make it valid here.
         valid_attributes = set(
-            AssetAttribute.objects.filter(name__in=input_keys).values_list('name', flat=True)
+            self._attributes().filter(name__in=input_keys).values_list('name', flat=True)
         )
 
         invalid_keys = input_keys - valid_attributes
@@ -291,10 +325,41 @@ class AssetSerializer(serializers.ModelSerializer):
         return value
 
     def validate_component_data(self, value):
-        """Validate component_data to prevent self-referential components."""
+        """
+        Validate component_data: every child must be an asset in this
+        workspace, and an asset cannot contain itself.
+
+        These are raw ids in a list of dicts, so nothing narrows them
+        automatically the way a related field is narrowed. A child from
+        another workspace is refused in the same words as one that does not
+        exist.
+        """
         if not value:
             return value
-        
+
+        child_ids = []
+        for comp_data in value:
+            try:
+                child_ids.append(int(comp_data.get('child_asset_id')))
+            except (TypeError, ValueError):
+                raise serializers.ValidationError(
+                    "Each component needs a 'child_asset_id'."
+                )
+            comp_data['child_asset_id'] = child_ids[-1]
+
+        known = set()
+        if self.workspace is not None:
+            known = set(
+                in_workspace(Asset.objects.all(), self.workspace)
+                .filter(pk__in=child_ids)
+                .values_list('pk', flat=True)
+            )
+        for child_id in child_ids:
+            if child_id not in known:
+                raise serializers.ValidationError(
+                    f'Invalid pk "{child_id}" - object does not exist.'
+                )
+
         # Get the asset ID (either from existing instance or from initial_data)
         asset_id = None
         if self.instance:
@@ -392,7 +457,12 @@ class AssetSerializer(serializers.ModelSerializer):
                 )
 
         if instance.custom_fields:
-            attributes = AssetAttribute.objects.filter(name__in=instance.custom_fields.keys())
+            # By the asset's own workspace, not the context's: this serializer
+            # is also nested inside others, and the asset is what the units
+            # belong to.
+            attributes = AssetAttribute.objects.filter(
+                workspace_id=instance.workspace_id, name__in=instance.custom_fields.keys()
+            )
             attr_map = {attr.name: attr.unit_type for attr in attributes}
             new_custom_fields = instance.custom_fields.copy()
 
@@ -451,7 +521,7 @@ class AssetSerializer(serializers.ModelSerializer):
         custom_attr_map = {}
 
         if custom_fields and isinstance(custom_fields, dict):
-            attributes = AssetAttribute.objects.filter(name__in=custom_fields.keys())
+            attributes = self._attributes().filter(name__in=custom_fields.keys())
             for attr in attributes:
                 category = self._get_spec_category(attr.unit_type)
                 if category:
@@ -495,7 +565,7 @@ class AssetSerializer(serializers.ModelSerializer):
 
         return super().to_internal_value(mutable_data)
 
-class PrototypeItemSerializer(serializers.ModelSerializer):
+class PrototypeItemSerializer(WorkspaceScopedSerializer, serializers.ModelSerializer):
     """One line of a standard: this asset, this many."""
     asset_id = serializers.PrimaryKeyRelatedField(
         queryset=Asset.objects.all(), source="asset", write_only=True
@@ -533,7 +603,7 @@ class PrototypeItemSerializer(serializers.ModelSerializer):
         return attrs
 
 
-class PrototypeSerializer(serializers.ModelSerializer):
+class PrototypeSerializer(WorkspaceScopedSerializer, serializers.ModelSerializer):
     """
     A versioned standard kit of parts.
 

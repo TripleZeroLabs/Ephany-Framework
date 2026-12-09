@@ -210,9 +210,14 @@ def _demo_type_ids():
 
 
 @transaction.atomic
-def clear_demo_data():
+def clear_demo_data(workspace=None):
     """
-    Remove the demo dataset, leaving anything else untouched.
+    Remove the demo dataset from one workspace, leaving anything else untouched.
+
+    Every lookup below is limited to `workspace` (the open one by default).
+    The demo is recognised by name - "Aurora Systems", "RK-4200" - and names
+    are only unique within a workspace, so an unscoped lookup would delete
+    another workspace's record that happens to share one.
 
     Returns (deleted, kept) where `deleted` maps a label to a count and `kept`
     is a list of human-readable reasons a record was left in place.
@@ -232,7 +237,11 @@ def clear_demo_data():
         Asset, AssetAttribute, AssetCategory, AssetComponent,
         Manufacturer, Prototype, PrototypeItem, Vendor, VendorProduct,
     )
+    from access.models import Workspace
     from projects.models import AssetInstance, Project, Site, Snapshot
+
+    if workspace is None:
+        workspace = Workspace.objects.open()
 
     deleted, kept = {}, []
     demo_type_ids = set(_demo_type_ids())
@@ -245,7 +254,7 @@ def clear_demo_data():
     def bump(label, count=1):
         deleted[label] = deleted.get(label, 0) + count
 
-    demo_projects = Project.objects.filter(custom_fields__source=DEMO_TAG)
+    demo_projects = Project.objects.filter(workspace=workspace, custom_fields__source=DEMO_TAG)
     demo_project_ids = set(demo_projects.values_list("id", flat=True))
 
     # 1. Records the demo unambiguously owns, deepest first.
@@ -255,7 +264,7 @@ def clear_demo_data():
     record("projects", demo_projects.delete())
 
     # Sites belong to the demo only while no surviving project uses them.
-    for site in Site.objects.filter(site_id__in=[row[0] for row in SITES]):
+    for site in Site.objects.filter(workspace=workspace, site_id__in=[row[0] for row in SITES]):
         if site.projects.exists():
             kept.append(f"site {site.site_id}: a project you created uses it")
         else:
@@ -265,6 +274,7 @@ def clear_demo_data():
     # Prototypes go before assets, since PrototypeItem protects Asset.
     kept_prototypes = set()
     for prototype in Prototype.objects.filter(
+        workspace=workspace,
         code__in={row[0] for row in PROTOTYPES}, version__in={row[1] for row in PROTOTYPES}
     ):
         referencing = prototype.snapshots.exclude(project_id__in=demo_project_ids)
@@ -279,7 +289,7 @@ def clear_demo_data():
         prototype.delete()
         bump("prototypes")
 
-    demo_assets = Asset.objects.filter(type_id__in=demo_type_ids)
+    demo_assets = Asset.objects.filter(workspace=workspace, type_id__in=demo_type_ids)
     record("vendor products", VendorProduct.objects.filter(asset__in=demo_assets).delete())
     record("assemblies", AssetComponent.objects.filter(parent_asset__in=demo_assets).delete())
 
@@ -308,7 +318,7 @@ def clear_demo_data():
             bump("assets")
 
     surviving_demo_assets = set(
-        Asset.objects.filter(type_id__in=demo_type_ids).values_list("type_id", flat=True)
+        demo_assets.values_list("type_id", flat=True)
     )
 
     def describe(queryset, noun):
@@ -320,14 +330,16 @@ def clear_demo_data():
 
     # 3. Shared lookups. Asset.manufacturer is CASCADE, so deleting one that
     #    someone reused would silently take their assets with it.
-    for vendor in Vendor.objects.filter(name__in=[row[0] for row in VENDORS]):
+    for vendor in Vendor.objects.filter(workspace=workspace, name__in=[row[0] for row in VENDORS]):
         if vendor.products.exists():
             kept.append(f"vendor {vendor.name}: still quoting an asset that was kept")
         else:
             vendor.delete()
             bump("vendors")
 
-    for manufacturer in Manufacturer.objects.filter(name__in=[row[0] for row in MANUFACTURERS]):
+    for manufacturer in Manufacturer.objects.filter(
+        workspace=workspace, name__in=[row[0] for row in MANUFACTURERS]
+    ):
         assets = manufacturer.assets.all()
         if assets.exists():
             kept.append(
@@ -338,7 +350,9 @@ def clear_demo_data():
             manufacturer.delete()
             bump("manufacturers")
 
-    for category in AssetCategory.objects.filter(name__in=[row[0] for row in CATEGORIES]):
+    for category in AssetCategory.objects.filter(
+        workspace=workspace, name__in=[row[0] for row in CATEGORIES]
+    ):
         assets = category.assets.all()
         if assets.exists():
             kept.append(f"category {category.name}: {describe(assets, 'asset')}")
@@ -349,10 +363,14 @@ def clear_demo_data():
     # An attribute is referenced from custom_fields, a JSON blob rather than a
     # foreign key, so the surviving assets have to be scanned.
     user_keys, demo_keys = set(), set()
-    for type_id, fields in Asset.objects.values_list("type_id", "custom_fields"):
+    for type_id, fields in Asset.objects.filter(workspace=workspace).values_list(
+        "type_id", "custom_fields"
+    ):
         (demo_keys if type_id in surviving_demo_assets else user_keys).update(fields or {})
 
-    for attribute in AssetAttribute.objects.filter(name__in=[row[0] for row in ATTRIBUTES]):
+    for attribute in AssetAttribute.objects.filter(
+        workspace=workspace, name__in=[row[0] for row in ATTRIBUTES]
+    ):
         if attribute.name in user_keys:
             kept.append(f"attribute {attribute.name}: an asset you created uses it")
         elif attribute.name in demo_keys:

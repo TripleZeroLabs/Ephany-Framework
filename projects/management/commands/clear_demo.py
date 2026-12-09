@@ -23,6 +23,7 @@ Usage:
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
+from access.commands import add_workspace_argument, workspace_from_options
 from projects.demo_data import clear_demo_data
 
 
@@ -38,6 +39,7 @@ class Command(BaseCommand):
             action="store_true",
             help="Report what would be removed and kept, then roll back.",
         )
+        add_workspace_argument(parser)
 
     def say(self, message="", style=None):
         """Write unless the caller asked for silence (verbosity 0)."""
@@ -56,7 +58,7 @@ class Command(BaseCommand):
         # separate guess that could disagree with it.
         try:
             with transaction.atomic():
-                deleted, kept = clear_demo_data()
+                deleted, kept = clear_demo_data(workspace_from_options(options))
                 if dry_run:
                     raise _Rollback(deleted, kept)
         except _Rollback as rollback:

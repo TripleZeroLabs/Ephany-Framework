@@ -168,10 +168,55 @@ holds one `Membership` per workspace, each with a role:
 Ask `membership.can_edit` and `membership.can_manage_members` rather than
 comparing role names, so what a role means is defined in one place.
 
-**This is half built.** Workspaces, memberships and their endpoints exist.
-Assets, projects and everything else are *not yet scoped* to a workspace: any
-authenticated caller still reaches all of it, whatever their role. Do not read
-the role table above as describing current behaviour for content.
+### Content belongs to a workspace
+
+Every asset, manufacturer, category, attribute, file, vendor, prototype, site
+and project has a non-null `workspace`. Nothing is shared: each workspace has
+its own manufacturers, categories, attributes and vendors. Rows that hang off
+one of those (snapshots, instances, prototype items, components, vendor
+products, attribute choices) take their workspace from the parent rather than
+storing their own, so the two can never disagree.
+
+Each model says how to reach its workspace in a `WORKSPACE_PATH` class
+attribute (`"workspace"`, or a lookup such as `"snapshot__project__workspace"`).
+`access/scoping.py` reads it; nothing else should spell those paths out.
+
+Content is served under `/api/workspaces/{workspace_slug}/<resource>/`. When you
+add a content model or route:
+
+- **Top-level model:** inherit `access.models.WorkspaceOwned`. A field that was
+  globally unique becomes a `UniqueConstraint` with `workspace`.
+  **Dependent model:** set `WORKSPACE_PATH`, and check in `clean()` that every
+  other foreign key points into the same workspace
+  (`scoping.require_same_workspace`).
+- **Viewset:** `WorkspaceContentMixin` first in the bases, and
+  `WorkspaceFilterBackend` in place of `DjangoFilterBackend`. Do not write a
+  workspace filter by hand in `get_queryset`; for an extra query inside an
+  action, use `self.scoped(queryset)`.
+- **Serializer:** inherit `WorkspaceScopedSerializer`. It narrows every related
+  field to the workspace, so an id from elsewhere is refused with the same
+  "does not exist" as a missing one, and it turns a per-workspace uniqueness
+  clash into a 400. A lookup you write by hand (an id inside a JSON list, a
+  name inside `custom_fields`) is not covered: scope it with `self.workspace`
+  and add a test to `CrossWorkspaceLinkTests`.
+- **Route:** add it to `CONTENT_ROUTES` in `ephany_framework/urls.py`.
+  `access/test_content.py` walks that list and fails until the new route has
+  test data.
+- **Commands** work through the ORM, where no URL supplies a workspace. Take
+  `--workspace` (`access/commands.py`) and put it in every lookup. A name such
+  as a `type_id` matches a row in each workspace that uses it.
+
+The model field has no default on purpose: a row created without a workspace
+should fail, not land quietly in Open Ephany.
+
+### The old top-level routes
+
+`/api/assets/`, `/api/projects/` and the rest still exist because the Revit
+plugin and sync scripts call them. They are deprecated, read-only (a write is
+a 405) and show Open Ephany only. Each is built from the real viewset by
+`access.content.legacy()`, so there is one implementation. They can be removed
+once no client calls them: delete the third column of `CONTENT_ROUTES`, the
+`Legacy*` lines and `OldRouteTests`.
 
 Rules that hold now:
 
@@ -186,15 +231,24 @@ Rules that hold now:
   Open Ephany contains every user, so listing it would leak every account.
 - **A workspace always has an admin.** The last one cannot be demoted or leave.
 - **Slugs never change.** They are part of every URL under the workspace.
-- **API keys belong to no workspace yet**, so workspace routes refuse them.
+- **An API key may belong to one workspace** (`APIClient.workspace`). There it
+  acts as an editor: content only, never members. A key with no workspace is
+  refused on workspace routes and can only read the old top-level ones.
+- **A viewer who writes gets a 403**, not a 404: they can already see the row.
+- **No credential on a workspace route is a 401** even when
+  `API_ALLOW_ANONYMOUS` is on. Anonymous access reaches the old routes only.
 
 Routes under `/api/workspaces/{workspace_slug}/` use `IsWorkspaceMember`, which
 resolves the workspace and leaves `view.workspace` and `view.membership` for
-the view. `access/test_workspaces.py` pins all of the above.
+the view. `access/test_workspaces.py` and `access/test_content.py` pin all of
+the above.
 
 **Account creation is staff-only** (`users/views.py`), and a non-staff user
-sees only their own account. Open sign-up returns once content is scoped;
-before that, an account is a key to all data.
+sees only their own account. Content is now scoped, so an account no longer
+opens all data, but sign-up is still closed. Re-opening it means: letting
+`POST /api/users/` through for anonymous callers with rate limiting, deciding
+whether an address must be verified first, and accepting that every new account
+can read Open Ephany.
 
 ## Commands
 
@@ -205,7 +259,7 @@ python manage.py check --deploy          # pre-release checks, incl. access.W001
 python manage.py seed_demo --flush       # reload demo data
 python manage.py clear_demo --dry-run    # preview removing it
 python manage.py clear_demo              # remove it, keeping your own records
-python manage.py create_apikey "Name"    # mint an API key
+python manage.py create_apikey "Name" --workspace <slug>   # mint an API key for a workspace
 ```
 
 ## Conventions
