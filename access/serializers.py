@@ -2,7 +2,7 @@ from django.contrib.auth import get_user_model
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from .models import Membership, Role, Workspace
+from .models import RESERVED_SLUGS, Membership, Role, Workspace
 
 User = get_user_model()
 
@@ -57,6 +57,10 @@ class WorkspaceSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 "A workspace's slug cannot be changed: it is part of every URL "
                 "under the workspace."
+            )
+        if self.instance is None and value in RESERVED_SLUGS:
+            raise serializers.ValidationError(
+                f"'{value}' is reserved: the web app uses it in its own page addresses."
             )
         if self.instance is None and Workspace.objects.filter(slug=value).exists():
             raise serializers.ValidationError("A workspace with this slug already exists.")

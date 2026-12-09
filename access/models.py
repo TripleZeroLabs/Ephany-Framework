@@ -1,6 +1,7 @@
 import secrets
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils.text import slugify
 
@@ -8,6 +9,29 @@ from django.utils.text import slugify
 # id, so renaming it is safe and a fresh database does not depend on row order.
 OPEN_WORKSPACE_SLUG = "open-ephany"
 OPEN_WORKSPACE_NAME = "Open Ephany"
+
+# Slugs no workspace may have. The web app puts the workspace slug first in its
+# page addresses (`/acme/assets`), beside pages of its own (`/login`,
+# `/profile`). A workspace called "login" would make its pages unreachable.
+# The content section names are here too, so an old link such as `/assets` can
+# be recognised as one and sent to the default workspace.
+RESERVED_SLUGS = frozenset({
+    # Pages of the web app, and paths a server in front of it may serve.
+    "admin", "api", "docs", "help", "login", "logout", "media", "new",
+    "profile", "settings", "signup", "static", "w", "workspaces",
+    # Content sections, with and without list pages.
+    "assets", "attribute-choices", "attributes", "categories", "files",
+    "instances", "manufacturers", "projects", "prototype-items", "prototypes",
+    "sites", "snapshots", "vendor-products", "vendors",
+})
+
+
+def validate_slug_not_reserved(value):
+    if value in RESERVED_SLUGS:
+        raise ValidationError(
+            f"'{value}' is reserved: the web app uses it in its own page addresses.",
+            code="reserved",
+        )
 
 
 class WorkspaceManager(models.Manager):
@@ -38,7 +62,7 @@ class Workspace(models.Model):
     """
 
     name = models.CharField(max_length=100)
-    slug = models.SlugField(max_length=100, unique=True)
+    slug = models.SlugField(max_length=100, unique=True, validators=[validate_slug_not_reserved])
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,
@@ -68,10 +92,15 @@ class Workspace(models.Model):
 
     @classmethod
     def unused_slug(cls, name):
-        """`acme`, then `acme-2`, `acme-3`... so two teams can share a name."""
+        """
+        `acme`, then `acme-2`, `acme-3`... so two teams can share a name.
+
+        A reserved name is numbered the same way: "Projects" becomes
+        `projects-2`, never `projects`.
+        """
         base = slugify(name)[:90] or "workspace"
         slug, n = base, 1
-        while cls.objects.filter(slug=slug).exists():
+        while slug in RESERVED_SLUGS or cls.objects.filter(slug=slug).exists():
             n += 1
             slug = f"{base}-{n}"
         return slug

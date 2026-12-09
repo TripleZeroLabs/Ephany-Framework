@@ -8,6 +8,7 @@ changed, not only that the status code was right.
 """
 
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase, TransactionTestCase
@@ -16,6 +17,7 @@ from rest_framework.test import APIClient as DRFClient
 
 from access.models import (
     OPEN_WORKSPACE_SLUG,
+    RESERVED_SLUGS,
     APIClient,
     Membership,
     Role,
@@ -182,6 +184,27 @@ class WorkspaceEndpointTests(TestCase):
             WORKSPACES_URL, {"name": "Mine", "slug": OPEN_WORKSPACE_SLUG}, format="json"
         )
         self.assertEqual(response.status_code, 400)
+
+    def test_a_reserved_slug_is_refused(self):
+        """The web app's own pages sit beside workspace slugs: /login, /acme."""
+        for slug in ("login", "profile", "workspaces", "assets"):
+            with self.subTest(slug):
+                response = as_user(self.bob).post(
+                    WORKSPACES_URL, {"name": "Mine", "slug": slug}, format="json"
+                )
+                self.assertEqual(response.status_code, 400)
+                self.assertIn("reserved", response.json()["slug"][0])
+        self.assertFalse(Workspace.objects.filter(slug__in=RESERVED_SLUGS).exists())
+
+    def test_a_reserved_name_gets_a_numbered_slug(self):
+        response = as_user(self.bob).post(WORKSPACES_URL, {"name": "Projects"}, format="json")
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()["slug"], "projects-2")
+
+    def test_the_admin_refuses_a_reserved_slug_too(self):
+        workspace = Workspace(name="Profile", slug="profile")
+        with self.assertRaises(ValidationError):
+            workspace.full_clean()
 
     # -- Changing -------------------------------------------------------------
 
