@@ -3310,6 +3310,316 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/workspaces/:
+    get:
+      operationId: workspaces_list
+      description: |-
+        The workspaces you belong to. Any signed-in user can create one and becomes
+        its admin; only an admin can rename it.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - workspaces
+      security:
+      - tokenAuth: []
+      - ApiKeyAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedWorkspaceList'
+          description: ''
+    post:
+      operationId: workspaces_create
+      description: |-
+        The workspaces you belong to. Any signed-in user can create one and becomes
+        its admin; only an admin can rename it.
+      tags:
+      - workspaces
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkspaceRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WorkspaceRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WorkspaceRequest'
+        required: true
+      security:
+      - tokenAuth: []
+      - ApiKeyAuth: []
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workspace'
+          description: ''
+  /api/workspaces/{slug}/:
+    get:
+      operationId: workspaces_retrieve
+      description: |-
+        The workspaces you belong to. Any signed-in user can create one and becomes
+        its admin; only an admin can rename it.
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      security:
+      - tokenAuth: []
+      - ApiKeyAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workspace'
+          description: ''
+    patch:
+      operationId: workspaces_partial_update
+      description: |-
+        The workspaces you belong to. Any signed-in user can create one and becomes
+        its admin; only an admin can rename it.
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedWorkspaceRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedWorkspaceRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedWorkspaceRequest'
+      security:
+      - tokenAuth: []
+      - ApiKeyAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workspace'
+          description: ''
+  /api/workspaces/{workspace_slug}/members/:
+    get:
+      operationId: workspaces_members_list
+      description: |-
+        Who belongs to a workspace, and in what role.
+
+        Admins see and manage every member. Anyone else sees only their own
+        membership.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        description: The workspace's slug.
+        required: true
+      tags:
+      - workspaces
+      security:
+      - tokenAuth: []
+      - ApiKeyAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMembershipList'
+          description: ''
+    post:
+      operationId: workspaces_members_create
+      description: |-
+        Who belongs to a workspace, and in what role.
+
+        Admins see and manage every member. Anyone else sees only their own
+        membership.
+      summary: Add an existing user to the workspace
+      parameters:
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        description: The workspace's slug.
+        required: true
+      tags:
+      - workspaces
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MembershipCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MembershipCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MembershipCreateRequest'
+      security:
+      - tokenAuth: []
+      - ApiKeyAuth: []
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Membership'
+          description: ''
+  /api/workspaces/{workspace_slug}/members/{id}/:
+    get:
+      operationId: workspaces_members_retrieve
+      description: |-
+        Who belongs to a workspace, and in what role.
+
+        Admins see and manage every member. Anyone else sees only their own
+        membership.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this membership.
+        required: true
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        description: The workspace's slug.
+        required: true
+      tags:
+      - workspaces
+      security:
+      - tokenAuth: []
+      - ApiKeyAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Membership'
+          description: ''
+    patch:
+      operationId: workspaces_members_partial_update
+      description: |-
+        Who belongs to a workspace, and in what role.
+
+        Admins see and manage every member. Anyone else sees only their own
+        membership.
+      summary: Change a member's role
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this membership.
+        required: true
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        description: The workspace's slug.
+        required: true
+      tags:
+      - workspaces
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedMembershipRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedMembershipRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedMembershipRequest'
+      security:
+      - tokenAuth: []
+      - ApiKeyAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Membership'
+          description: ''
+    delete:
+      operationId: workspaces_members_destroy
+      description: |-
+        Who belongs to a workspace, and in what role.
+
+        Admins see and manage every member. Anyone else sees only their own
+        membership.
+      summary: Remove a member, or leave the workspace
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this membership.
+        required: true
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        description: The workspace's slug.
+        required: true
+      tags:
+      - workspaces
+      security:
+      - tokenAuth: []
+      - ApiKeyAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
 components:
   schemas:
     AreaUnitEnum:
@@ -3913,11 +4223,10 @@ components:
     AuthTokenResponse:
       type: object
       description: |-
-        Shape of a successful POST /api/login/ response.
+        The body returned by POST /api/login/.
 
-        Documentation only — the view builds this payload directly. It exists so
-        the OpenAPI schema describes the login response instead of reporting
-        "no response body".
+        Declared so the response is described in the OpenAPI schema. The view
+        builds the dict by hand; keep this in step with it.
       properties:
         token:
           type: string
@@ -3925,8 +4234,11 @@ components:
         user_id:
           type: integer
         email:
-          type: string
-          format: email
+          oneOf:
+          - type: string
+            format: email
+          - type: string
+            maxLength: 0
       required:
       - email
       - token
@@ -4198,6 +4510,51 @@ components:
       description: |-
         * `kg` - Kilograms (kg)
         * `lb` - Pounds (lb)
+    Membership:
+      type: object
+      description: 'A member as read, and the only thing that can be changed: their
+        role.'
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        user_id:
+          type: integer
+          readOnly: true
+        username:
+          type: string
+          readOnly: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - email
+      - id
+      - user_id
+      - username
+    MembershipCreateRequest:
+      type: object
+      description: Add an existing user to the workspace, named by username or email.
+      properties:
+        username:
+          type: string
+          minLength: 1
+        email:
+          type: string
+          format: email
+          minLength: 1
+        role:
+          allOf:
+          - $ref: '#/components/schemas/RoleEnum'
+          default: viewer
     NestedAsset:
       type: object
       description: Simplified Asset serializer to avoid recursion in AssetComponentSerializer.
@@ -4466,6 +4823,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Manufacturer'
+    PaginatedMembershipList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Membership'
     PaginatedProjectList:
       type: object
       required:
@@ -4650,6 +5030,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/VendorProduct'
+    PaginatedWorkspaceList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Workspace'
     PatchedAssetAttributeChoiceRequest:
       type: object
       properties:
@@ -4851,6 +5254,13 @@ components:
           type: string
           format: binary
           nullable: true
+    PatchedMembershipRequest:
+      type: object
+      description: 'A member as read, and the only thing that can be changed: their
+        role.'
+      properties:
+        role:
+          $ref: '#/components/schemas/RoleEnum'
     PatchedProjectRequest:
       type: object
       description: |-
@@ -5071,6 +5481,20 @@ components:
             maxLength: 254
           - type: string
             maxLength: 0
+    PatchedWorkspaceRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        slug:
+          type: string
+          minLength: 1
+          description: Appears in URLs. Derived from the name if omitted, and fixed
+            once the workspace exists.
+          maxLength: 100
+          pattern: ^[-a-zA-Z0-9_]+$
     Project:
       type: object
       description: |-
@@ -5432,6 +5856,16 @@ components:
       - code
       - name
       - version
+    RoleEnum:
+      enum:
+      - admin
+      - editor
+      - viewer
+      type: string
+      description: |-
+        * `admin` - Admin
+        * `editor` - Editor
+        * `viewer` - Viewer
     ScopeEnum:
       enum:
       - type
@@ -5935,6 +6369,56 @@ components:
       description: |-
         * `cu_m` - Cubic Meters (m³)
         * `cu_ft` - Cubic Feet (ft³)
+    Workspace:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 100
+        slug:
+          type: string
+          description: Appears in URLs. Derived from the name if omitted, and fixed
+            once the workspace exists.
+          maxLength: 100
+          pattern: ^[-a-zA-Z0-9_]+$
+        role:
+          allOf:
+          - $ref: '#/components/schemas/RoleEnum'
+          description: Your role in this workspace.
+          readOnly: true
+        is_open:
+          type: boolean
+          readOnly: true
+          description: True for the shared workspace every user belongs to.
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - is_open
+      - name
+      - role
+    WorkspaceRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        slug:
+          type: string
+          minLength: 1
+          description: Appears in URLs. Derived from the name if omitted, and fixed
+            once the workspace exists.
+          maxLength: 100
+          pattern: ^[-a-zA-Z0-9_]+$
+      required:
+      - name
   securitySchemes:
     ApiKeyAuth:
       type: apiKey
@@ -5961,3 +6445,5 @@ tags:
   description: API keys and authentication.
 - name: users
   description: User accounts.
+- name: workspaces
+  description: Workspaces, their members, and roles.

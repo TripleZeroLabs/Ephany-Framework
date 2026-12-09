@@ -36,7 +36,7 @@ Four first-party apps, plus examples that are not part of the framework:
 | --- | --- |
 | `assets` | The catalog: what a thing *is*, independent of where it is installed |
 | `projects` | The portfolio: sites, projects, snapshots, and installed instances |
-| `access` | Authentication, API keys, permissions, deploy checks |
+| `access` | Authentication, API keys, workspaces and roles, permissions, deploy checks |
 | `users` | User accounts and per-user unit preferences |
 | `examples/` | Sample integrations and scripts. Nothing in the core depends on these. |
 
@@ -153,6 +153,48 @@ means one was sent and rejected — keep that distinction if you touch this code
 Do not reintroduce an auth check in middleware. Splitting the decision across
 two layers is what caused three separate bugs; `access/tests.py` pins the full
 credential matrix.
+
+## Workspaces
+
+A workspace is a boundary around data and the people who may touch it. A user
+holds one `Membership` per workspace, each with a role:
+
+| Role | May |
+| --- | --- |
+| Viewer | Read, and download attachments |
+| Editor | Also create, change and delete content |
+| Admin | Also add and remove members and change their roles |
+
+Ask `membership.can_edit` and `membership.can_manage_members` rather than
+comparing role names, so what a role means is defined in one place.
+
+**This is half built.** Workspaces, memberships and their endpoints exist.
+Assets, projects and everything else are *not yet scoped* to a workspace: any
+authenticated caller still reaches all of it, whatever their role. Do not read
+the role table above as describing current behaviour for content.
+
+Rules that hold now:
+
+- **Every user is in Open Ephany** (`slug` `open-ephany`), added by a signal in
+  `access/signals.py` as a Viewer, or as Admin if created as a superuser.
+  Nobody can leave it or be removed from it.
+- **No superuser bypass in the API.** A superuser sees the workspaces they
+  belong to, like anyone else. The Django admin is where they see everything.
+- **A workspace you are not in is a 404**, the same as one that does not exist,
+  so slugs cannot be discovered by trying them.
+- **Only admins see the member list.** Everyone else sees their own membership.
+  Open Ephany contains every user, so listing it would leak every account.
+- **A workspace always has an admin.** The last one cannot be demoted or leave.
+- **Slugs never change.** They are part of every URL under the workspace.
+- **API keys belong to no workspace yet**, so workspace routes refuse them.
+
+Routes under `/api/workspaces/{workspace_slug}/` use `IsWorkspaceMember`, which
+resolves the workspace and leaves `view.workspace` and `view.membership` for
+the view. `access/test_workspaces.py` pins all of the above.
+
+**Account creation is staff-only** (`users/views.py`), and a non-staff user
+sees only their own account. Open sign-up returns once content is scoped;
+before that, an account is a key to all data.
 
 ## Commands
 
