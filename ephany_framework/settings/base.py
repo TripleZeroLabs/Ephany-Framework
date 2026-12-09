@@ -15,6 +15,8 @@ import os
 from dotenv import load_dotenv
 from corsheaders.defaults import default_headers
 
+from ephany_framework.version import VERSION
+
 # Load .env using an explicit path anchored to this file's location,
 # so it works regardless of the working directory the server is started from.
 load_dotenv(Path(__file__).resolve().parent.parent.parent / '.env')
@@ -199,7 +201,8 @@ The core chain is **Asset** (catalog definition) -> **Project** -> **Snapshot**
 that snapshot). Assets may be assemblies composed of other assets, and both
 assets and instances carry `custom_fields` validated against the
 `AssetAttribute` schema.""",
-    "VERSION": "0.1.0",
+    # The release number, from ephany_framework/version.py.
+    "VERSION": VERSION,
     # The schema view serves the spec itself; it should not appear in the spec.
     "SERVE_INCLUDE_SCHEMA": False,
     "SERVE_PERMISSIONS": ["rest_framework.permissions.AllowAny"],
@@ -218,6 +221,7 @@ assets and instances carry `custom_fields` validated against the
         {"name": "access", "description": "API keys and authentication."},
         {"name": "users", "description": "User accounts."},
         {"name": "workspaces", "description": "Workspaces, their members, and roles."},
+        {"name": "server", "description": "About the server itself."},
     ],
 }
 

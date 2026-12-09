@@ -3,6 +3,9 @@ name: CI
 on:
   push:
     branches: [master]
+    # A release tag runs the same checks, plus the one below that the tag
+    # matches the release number in the code.
+    tags: ["v*"]
   pull_request:
 
 jobs:
@@ -21,6 +24,18 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+
+      - name: A release tag matches the version in the code
+        # Clients read the version from GET /api/version/, which reports
+        # ephany_framework/version.py, not the tag. A tag that disagrees with
+        # it would release one number and report another.
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          code_version=$(sed -nE 's/^VERSION = "(.*)"$//p' ephany_framework/version.py)
+          if [ "v${code_version}" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match VERSION = \"${code_version}\" in ephany_framework/version.py"
+            exit 1
+          fi
 
       - uses: actions/setup-python@v5
         with:

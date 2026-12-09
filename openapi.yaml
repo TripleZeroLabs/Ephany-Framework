@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Ephany Framework API
-  version: 0.1.0
+  version: 0.2.0
   description: |-
     Track a standard kit of parts across a portfolio of sites.
 
@@ -1747,6 +1747,22 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Vendor'
+          description: ''
+  /api/version/:
+    get:
+      operationId: version_retrieve
+      description: Clients compare `version` with the oldest one they support, and
+        can tell the user the server needs updating instead of failing request by
+        request. Reachable without credentials.
+      summary: Which release of the API this server runs
+      tags:
+      - server
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Version'
           description: ''
   /api/workspaces/:
     get:
@@ -8931,6 +8947,19 @@ components:
             maxLength: 0
       required:
       - name
+    Version:
+      type: object
+      properties:
+        version:
+          type: string
+          description: The release, MAJOR.MINOR.PATCH.
+        commit:
+          type: string
+          nullable: true
+          description: Short hash of the running code, or null if it is not known.
+      required:
+      - commit
+      - version
     VolumeUnitEnum:
       enum:
       - cu_m
@@ -9017,3 +9046,5 @@ tags:
   description: User accounts.
 - name: workspaces
   description: Workspaces, their members, and roles.
+- name: server
+  description: About the server itself.

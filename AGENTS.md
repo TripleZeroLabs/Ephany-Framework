@@ -262,6 +262,24 @@ python manage.py clear_demo              # remove it, keeping your own records
 python manage.py create_apikey "Name" --workspace <slug>   # mint an API key for a workspace
 ```
 
+## Releases
+
+The release number lives in `ephany_framework/version.py` (`VERSION`), not in
+the tag. `GET /api/version/` and the schema's `info.version` both report it,
+and the web app refuses to run against a server older than the one it needs.
+
+- **Bump it when the API changes in a way a client could notice.** While the
+  major number is 0, a breaking change (a route moved, a write refused, a
+  field removed or renamed) bumps the middle number; anything else bumps the
+  last. The web app's minimum (`MIN_API_VERSION` in Ephany-UI-React) must
+  change with a breaking release, or it will run against servers it cannot
+  use.
+- **To release:** set `VERSION`, regenerate `openapi.yaml`, commit, then tag
+  that commit `v<VERSION>` and push the tag. CI fails a tag that does not
+  match `VERSION`.
+- The response also carries the running commit, from git or `EPHANY_COMMIT`,
+  so a server deployed between releases can be told apart from the release.
+
 ## Conventions
 
 - New sample integrations go in `examples/`, as their own directory with a

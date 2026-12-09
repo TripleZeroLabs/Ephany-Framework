@@ -18,6 +18,7 @@ from access.views import (
 from assets import views as assets_views
 from projects import views as projects_views
 from users.views import UserViewSet
+from ephany_framework.views import VersionView
 
 # What a workspace owns, by route name. Listed once and registered twice:
 # under /api/workspaces/{workspace_slug}/, and as the old read-only routes.
@@ -89,6 +90,9 @@ urlpatterns = [
 
     # Auth Endpoint: POST username/password to receive a Token
     path('api/login/', CustomAuthToken.as_view(), name='api_token_auth'),
+
+    # Which release this server runs; reachable without credentials.
+    path('api/version/', VersionView.as_view(), name='api_version'),
 ]
 
 # --- Admin Customization ---

@@ -242,6 +242,21 @@ python manage.py spectacular --file openapi.yaml --validate --fail-on-warn
 `--fail-on-warn` makes the command exit non-zero if any endpoint cannot be
 described accurately, which keeps the committed spec honest.
 
+### Which version a server runs
+
+```
+curl http://127.0.0.1:8000/api/version/
+```
+
+```json
+{"version": "0.2.0", "commit": "2b56f3c"}
+```
+
+No credentials are needed. Releases are tagged `v<version>` on GitHub; a change
+to the middle number (while the first is 0) means existing clients may need
+updating. `commit` identifies the exact code when a server runs something
+between releases.
+
 ---
 
 ## Authentication
