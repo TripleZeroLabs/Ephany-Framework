@@ -316,6 +316,28 @@ curl -X POST http://127.0.0.1:8000/api/login/ \
 credentials — they declare that on the view itself, so there is no list of
 exempt URL paths to keep in sync.
 
+### Workspaces and roles
+
+Users belong to workspaces, with a role in each: **Viewer** (read),
+**Editor** (change content) or **Admin** (also manage members). Every user is
+a member of the shared **Open Ephany** workspace and joins it as a Viewer.
+
+| Route | Does |
+| --- | --- |
+| `GET /api/workspaces/` | The workspaces you belong to, with your role in each |
+| `POST /api/workspaces/` | Create one. You become its admin |
+| `PATCH /api/workspaces/{slug}/` | Rename it (admins) |
+| `GET /api/workspaces/{slug}/members/` | Its members (admins); otherwise just you |
+| `POST /api/workspaces/{slug}/members/` | Add an existing user by `username` or `email` (admins) |
+| `PATCH /api/workspaces/{slug}/members/{id}/` | Change a role (admins) |
+| `DELETE /api/workspaces/{slug}/members/{id}/` | Remove a member, or leave |
+
+These need a signed-in user: a token or a session, not an API key.
+
+> **Work in progress.** Roles do not yet restrict assets, projects or other
+> content. Any authenticated caller can still read and change all of it. Until
+> that lands, creating a user account is limited to staff.
+
 ### Authentication errors
 
 * `401 Unauthorized` — no credential was supplied, and anonymous access is off

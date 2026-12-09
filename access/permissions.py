@@ -8,9 +8,9 @@ key credentials compose instead of competing.
 """
 
 from django.conf import settings
-from rest_framework import permissions
+from rest_framework import exceptions, permissions
 
-from .models import APIClient
+from .models import APIClient, Membership
 
 
 class HasAPIKeyOrAuthenticated(permissions.BasePermission):
@@ -46,3 +46,34 @@ class HasAPIKeyOrAuthenticated(permissions.BasePermission):
         # only ever puts an active APIClient here, so reaching this line means
         # the key was present and valid.
         return isinstance(request.auth, APIClient)
+
+
+class IsWorkspaceMember(permissions.BasePermission):
+    """
+    For routes under `/api/workspaces/{workspace_slug}/`.
+
+    Resolves the workspace named in the URL and the caller's membership of it,
+    and leaves both on the view as `view.workspace` and `view.membership` for
+    the view to filter and decide by.
+
+    A workspace the caller does not belong to answers 404, exactly as one that
+    does not exist. Answering 403 instead would let anyone discover which
+    workspace names are taken by trying them.
+
+    List after IsAuthenticated: this needs a real user. There is no superuser
+    bypass — through the API a superuser sees the workspaces they belong to,
+    like anyone else. The Django admin is where they see everything.
+    """
+
+    def has_permission(self, request, view):
+        membership = (
+            Membership.objects.select_related("workspace")
+            .filter(workspace__slug=view.kwargs.get("workspace_slug"), user=request.user)
+            .first()
+        )
+        if membership is None:
+            raise exceptions.NotFound()
+
+        view.workspace = membership.workspace
+        view.membership = membership
+        return True

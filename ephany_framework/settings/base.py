@@ -217,6 +217,7 @@ assets and instances carry `custom_fields` validated against the
         {"name": "projects", "description": "The portfolio: where things are installed."},
         {"name": "access", "description": "API keys and authentication."},
         {"name": "users", "description": "User accounts."},
+        {"name": "workspaces", "description": "Workspaces, their members, and roles."},
     ],
 }
 
