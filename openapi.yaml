@@ -2771,6 +2771,9 @@ paths:
   /api/users/:
     get:
       operationId: users_list
+      description: |-
+        User accounts. Staff manage every account; everyone else sees and edits
+        only their own. Creating an account requires staff.
       parameters:
       - name: page
         required: false
@@ -2799,6 +2802,9 @@ paths:
           description: ''
     post:
       operationId: users_create
+      description: |-
+        User accounts. Staff manage every account; everyone else sees and edits
+        only their own. Creating an account requires staff.
       tags:
       - users
       requestBody:
@@ -2817,7 +2823,6 @@ paths:
       - tokenAuth: []
       - ApiKeyAuth: []
       - cookieAuth: []
-      - {}
       responses:
         '201':
           content:
@@ -2828,6 +2833,9 @@ paths:
   /api/users/{id}/:
     get:
       operationId: users_retrieve
+      description: |-
+        User accounts. Staff manage every account; everyone else sees and edits
+        only their own. Creating an account requires staff.
       parameters:
       - in: path
         name: id
@@ -2850,6 +2858,9 @@ paths:
           description: ''
     put:
       operationId: users_update
+      description: |-
+        User accounts. Staff manage every account; everyone else sees and edits
+        only their own. Creating an account requires staff.
       parameters:
       - in: path
         name: id
@@ -2884,6 +2895,9 @@ paths:
           description: ''
     patch:
       operationId: users_partial_update
+      description: |-
+        User accounts. Staff manage every account; everyone else sees and edits
+        only their own. Creating an account requires staff.
       parameters:
       - in: path
         name: id
@@ -2917,6 +2931,9 @@ paths:
           description: ''
     delete:
       operationId: users_destroy
+      description: |-
+        User accounts. Staff manage every account; everyone else sees and edits
+        only their own. Creating an account requires staff.
       parameters:
       - in: path
         name: id
