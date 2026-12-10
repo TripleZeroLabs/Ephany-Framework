@@ -249,7 +249,7 @@ curl http://127.0.0.1:8000/api/version/
 ```
 
 ```json
-{"version": "0.2.0", "commit": "2b56f3c"}
+{"version": "0.3.0", "commit": "2d1a35d"}
 ```
 
 No credentials are needed. Releases are tagged `v<version>` on GitHub; a change

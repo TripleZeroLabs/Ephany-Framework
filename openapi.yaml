@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Ephany Framework API
-  version: 0.2.0
+  version: 0.3.0
   description: |-
     Track a standard kit of parts across a portfolio of sites.
 
