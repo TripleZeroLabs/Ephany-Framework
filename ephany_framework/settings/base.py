@@ -42,6 +42,14 @@ CSRF_TRUSTED_ORIGINS = os.environ.get(
     'https://ephany.io,https://*.ephany.io'
 ).split(',')
 
+# Behind nginx, Django itself only ever sees plain HTTP from 127.0.0.1. nginx
+# says whether the visitor used HTTPS in X-Forwarded-Proto, and Django needs
+# that to build https:// links: pagination `next`, file URLs, redirects.
+# Only safe because every nginx block in front of Django sets this header
+# itself, overwriting anything a client sent. Without a proxy (runserver) the
+# header is absent and nothing changes.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
 
 # Application definition
 
@@ -258,11 +266,14 @@ SMARTSHEET_LOOKUP_SHEET_ID = os.getenv(
     SMARTSHEET_PROJECTS_SHEET_ID,
 )
 
+# Sites whose pages may call this API from a browser. This lists where the web
+# app is served, not where the API is: the API lives at api.ephany.io, and the
+# app at open.ephany.io calls it across origins.
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:5173",  # Vite dev server
+    "http://localhost:3000",
     "https://ephany.io",
-    "https://framework.ephany.io",
-    "http://localhost:3000"
+    "https://open.ephany.io",
 ]
 
 CORS_ALLOW_HEADERS = list(default_headers) + [
