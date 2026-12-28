@@ -31,7 +31,7 @@ jobs:
         # it would release one number and report another.
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
-          code_version=$(sed -nE 's/^VERSION = "(.*)"$//p' ephany_framework/version.py)
+          code_version=$(sed -nE 's/^VERSION = "(.*)"$/\1/p' ephany_framework/version.py)
           if [ "v${code_version}" != "${GITHUB_REF_NAME}" ]; then
             echo "::error::Tag ${GITHUB_REF_NAME} does not match VERSION = \"${code_version}\" in ephany_framework/version.py"
             exit 1
