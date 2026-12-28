@@ -224,10 +224,12 @@ The API describes itself. Once the server is running:
 | `http://127.0.0.1:8000/redoc/` | ReDoc — the same schema, reference-style |
 | `http://127.0.0.1:8000/schema/` | The raw OpenAPI 3 document |
 
-These three routes stay reachable even when API key authentication is enabled,
-since the schema describes the API's shape without exposing any records. If you
-would rather keep them private, remove them from `API_KEY_EXEMPT_PATHS` in
-`ephany_framework/settings/base.py`.
+These three routes stay reachable without a credential, even when anonymous
+access is off, since the schema describes the API's shape without exposing any
+records. If you would rather keep them private, set `SERVE_PERMISSIONS` under
+`SPECTACULAR_SETTINGS` in `ephany_framework/settings/base.py` to
+`["access.permissions.HasAPIKeyOrAuthenticated"]`. They then follow the same
+rules as the rest of the API.
 
 ### Using the schema without running the server
 
