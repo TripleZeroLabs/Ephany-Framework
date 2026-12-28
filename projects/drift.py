@@ -176,7 +176,7 @@ class SnapshotDriftSerializer(serializers.Serializer):
 # --- Instantiation ----------------------------------------------------------
 
 class InstantiateRequestSerializer(WorkspaceScopedSerializer, serializers.Serializer):
-    """Body for POST /api/projects/{id}/instantiate/."""
+    """Body for POST /projects/{id}/instantiate/."""
 
     prototype = serializers.PrimaryKeyRelatedField(
         queryset=Prototype.objects.all(),

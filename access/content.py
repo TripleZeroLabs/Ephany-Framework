@@ -31,7 +31,7 @@ from .scoping import in_workspace, is_scoped, workspace_path
 DEPRECATION_NOTE = (
     "**Deprecated.** This route is read-only and returns the Open Ephany "
     "workspace only. Use the same path under "
-    "`/api/workspaces/{workspace_slug}/` instead; this one will be removed."
+    "`/workspaces/{workspace_slug}/` instead; this one will be removed."
 )
 
 
@@ -144,12 +144,10 @@ class WorkspaceFilterBackend(DjangoFilterBackend):
 # --- Schema ------------------------------------------------------------------
 
 def _resource_tag(path):
-    """`/api/workspaces/{workspace_slug}/assets/{id}/` -> `assets`."""
+    """`/workspaces/{workspace_slug}/assets/{id}/` -> `assets`."""
     parts = [part for part in path.split("/") if part and not part.startswith("{")]
     if "workspaces" in parts:
         parts = parts[parts.index("workspaces") + 1:]
-    elif "api" in parts:
-        parts = parts[parts.index("api") + 1:]
     return parts[0] if parts else "workspaces"
 
 
@@ -223,7 +221,7 @@ class WorkspaceScopedViewMixin:
 
 class WorkspaceContentMixin(WorkspaceScopedViewMixin):
     """
-    For viewsets served under `/api/workspaces/{workspace_slug}/`.
+    For viewsets served under `/workspaces/{workspace_slug}/`.
 
     IsWorkspaceMember sets `self.workspace` and `self.membership` from the URL
     and the caller, and answers 404 for a workspace they are not in.
@@ -237,7 +235,7 @@ class WorkspaceContentMixin(WorkspaceScopedViewMixin):
 
 class LegacyOpenWorkspaceMixin(WorkspaceScopedViewMixin):
     """
-    For the old top-level routes (`/api/assets/` and the rest).
+    For the old top-level routes (`/assets/` and the rest).
 
     Read-only, and fixed to the open workspace. They stay because the Revit
     plugin and the sync scripts still call them; they can be removed once

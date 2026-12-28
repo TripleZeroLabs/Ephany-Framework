@@ -23,7 +23,12 @@ def main():
     print("Credential:", "X-API-Key" if config.API_KEY else "none (anonymous)")
 
     try:
-        response = requests.get(f"{config.BASE_URL}/", headers=config.headers(), timeout=5)
+        response = requests.get(
+            f"{config.BASE_URL}/assets/",
+            params={"page_size": 1},
+            headers=config.headers(),
+            timeout=5,
+        )
     except requests.ConnectionError:
         print("\n[UNREACHABLE] Nothing answered at that address.")
         print("  Start the server with: python manage.py runserver")
@@ -34,11 +39,8 @@ def main():
         return 1
 
     if response.status_code == 200:
-        endpoints = response.json()
-        print(f"\n[OK] Connected. {len(endpoints)} endpoints available:")
-        for name in sorted(endpoints):
-            print(f"  {name}")
-        print("\nFull documentation: " + config.BASE_URL.rsplit("/api", 1)[0] + "/api/docs/")
+        print(f"\n[OK] Connected. {response.json()['count']} assets available.")
+        print("\nFull documentation: " + config.BASE_URL + "/docs/")
         return 0
 
     if response.status_code == 401:

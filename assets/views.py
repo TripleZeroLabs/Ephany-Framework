@@ -61,7 +61,7 @@ class ManufacturerViewSet(WorkspaceContentMixin, viewsets.ModelViewSet):
 class AssetAttributeViewSet(WorkspaceContentMixin, viewsets.ModelViewSet):
     """
     Full CRUD endpoint for asset custom attribute definitions.
-    Choices are nested inline for read. Manage choices via /api/attribute-choices/.
+    Choices are nested inline for read. Manage choices via /attribute-choices/.
     """
     # Ordering comes from AssetAttribute.Meta ('name', 'id').
     queryset = AssetAttribute.objects.prefetch_related('choices').all()
@@ -74,8 +74,8 @@ class AssetAttributeViewSet(WorkspaceContentMixin, viewsets.ModelViewSet):
 class AssetAttributeChoiceViewSet(WorkspaceContentMixin, viewsets.ModelViewSet):
     """
     Full CRUD endpoint for picklist choices belonging to a 'choice'-type AssetAttribute.
-    Supports filtering by attribute id: /api/attribute-choices/?attribute=<id>
-    Supports filtering by attribute name: /api/attribute-choices/?attribute__name=<name>
+    Supports filtering by attribute id: /attribute-choices/?attribute=<id>
+    Supports filtering by attribute name: /attribute-choices/?attribute__name=<name>
     """
     queryset = AssetAttributeChoice.objects.select_related('attribute').all()
     serializer_class = AssetAttributeChoiceSerializer
@@ -208,7 +208,7 @@ is not is a question about a standard, which this endpoint has no concept of."""
         """
         Custom action to return a non-paginated, complete list of unique
         asset categories for filter dropdowns in the frontend.
-        Endpoint: /api/assets/all_categories/
+        Endpoint: /assets/all_categories/
         """
         categories = self.scoped(AssetCategory.objects.all()).order_by('name')
         serializer = CategoryListSerializer(categories, many=True)
@@ -222,7 +222,7 @@ is not is a question about a standard, which this endpoint has no concept of."""
     def all_manufacturers(self, request, **kwargs):
         """
         Returns a non-paginated list of all manufacturers for filter dropdowns.
-        Endpoint: /api/assets/all_manufacturers/
+        Endpoint: /assets/all_manufacturers/
         """
         manufacturers = self.scoped(Manufacturer.objects.all()).order_by('name')
         serializer = ManufacturerSerializer(manufacturers, many=True)

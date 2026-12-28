@@ -1,5 +1,5 @@
 """
-GET /api/version/: what clients use to decide whether this server is new
+GET /version/: what clients use to decide whether this server is new
 enough for them, so it must answer before anyone signs in.
 """
 
@@ -12,7 +12,7 @@ from django.test import TestCase, override_settings
 from ephany_framework import version
 from ephany_framework.version import VERSION
 
-URL = "/api/version/"
+URL = "/version/"
 
 
 class VersionTests(TestCase):

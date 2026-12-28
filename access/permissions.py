@@ -50,7 +50,7 @@ class HasAPIKeyOrAuthenticated(permissions.BasePermission):
 
 class IsWorkspaceMember(permissions.BasePermission):
     """
-    For routes under `/api/workspaces/{workspace_slug}/`.
+    For routes under `/workspaces/{workspace_slug}/`.
 
     Resolves the workspace named in the URL and the caller's membership of it,
     and leaves both on the view as `view.workspace` and `view.membership` for

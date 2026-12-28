@@ -36,7 +36,7 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS(f"Created API client '{name}'"))
         if workspace:
             self.stdout.write(
-                f"Workspace: {workspace.name} (/api/workspaces/{workspace.slug}/), as an editor"
+                f"Workspace: {workspace.name} (/workspaces/{workspace.slug}/), as an editor"
             )
         else:
             self.stdout.write(

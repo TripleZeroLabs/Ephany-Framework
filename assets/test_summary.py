@@ -26,7 +26,7 @@ def open_workspace():
 
 
 def summary_url(asset):
-    return f"/api/assets/{asset.id}/summary/"
+    return f"/assets/{asset.id}/summary/"
 
 
 @override_settings(**OPEN_API)
@@ -165,7 +165,7 @@ class AssetSummaryTests(TestCase):
         self.assertIsNone(self.get_summary(self.orphan)["replacement"])
 
     def test_unknown_asset_is_404(self):
-        self.assertEqual(self.client.get("/api/assets/999999/summary/").status_code, 404)
+        self.assertEqual(self.client.get("/assets/999999/summary/").status_code, 404)
 
     def test_project_without_a_site_does_not_break_the_rollup(self):
         """Project.site is nullable, so a site-less project must not 500."""

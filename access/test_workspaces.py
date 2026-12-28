@@ -26,7 +26,7 @@ from access.models import (
 
 User = get_user_model()
 
-WORKSPACES_URL = "/api/workspaces/"
+WORKSPACES_URL = "/workspaces/"
 
 
 def workspace_url(workspace):

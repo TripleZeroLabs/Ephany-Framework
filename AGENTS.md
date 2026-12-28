@@ -23,7 +23,7 @@ python manage.py seed_demo    # 15 sites, 20 assets, ~4000 instances
 python manage.py runserver
 ```
 
-Then read [`openapi.yaml`](openapi.yaml), or browse `/api/docs/`. The schema is
+Then read [`openapi.yaml`](openapi.yaml), or browse `/docs/`. The schema is
 generated from the code and committed, so it is the authoritative description
 of every endpoint — prefer it over reading serializers to work out response
 shapes.
@@ -63,11 +63,11 @@ Three endpoints work across that spine:
 
 | Route | Answers |
 | --- | --- |
-| `GET /api/assets/{id}/summary/` | Where is this asset installed portfolio-wide, and what would replacing it cost? |
-| `GET /api/snapshots/{id}/drift/` | How does this site differ from the standard it was built to? |
-| `POST /api/projects/{id}/instantiate/` | Create a snapshot stamped from a standard. |
+| `GET /assets/{id}/summary/` | Where is this asset installed portfolio-wide, and what would replacing it cost? |
+| `GET /snapshots/{id}/drift/` | How does this site differ from the standard it was built to? |
+| `POST /projects/{id}/instantiate/` | Create a snapshot stamped from a standard. |
 
-`assets/summary.py` aggregates across that spine: `GET /api/assets/{id}/summary/`
+`assets/summary.py` aggregates across that spine: `GET /assets/{id}/summary/`
 reports where one catalog asset is installed across the whole portfolio, with
 replacement cost.
 
@@ -181,7 +181,7 @@ Each model says how to reach its workspace in a `WORKSPACE_PATH` class
 attribute (`"workspace"`, or a lookup such as `"snapshot__project__workspace"`).
 `access/scoping.py` reads it; nothing else should spell those paths out.
 
-Content is served under `/api/workspaces/{workspace_slug}/<resource>/`. When you
+Content is served under `/workspaces/{workspace_slug}/<resource>/`. When you
 add a content model or route:
 
 - **Top-level model:** inherit `access.models.WorkspaceOwned`. A field that was
@@ -209,9 +209,16 @@ add a content model or route:
 The model field has no default on purpose: a row created without a workspace
 should fail, not land quietly in Open Ephany.
 
+### The `/api/` alias
+
+The API is served at the root, and again under `/api/` for clients configured
+before 0.4.0. Both come from `api_urlpatterns` in `ephany_framework/urls.py`, so
+add a route there and it is served at both. The schema describes the root only.
+Do not add a top-level route named `admin`, `api`, `media` or `static`.
+
 ### The old top-level routes
 
-`/api/assets/`, `/api/projects/` and the rest still exist because the Revit
+`/assets/`, `/projects/` and the rest still exist because the Revit
 plugin and sync scripts call them. They are deprecated, read-only (a write is
 a 405) and show Open Ephany only. Each is built from the real viewset by
 `access.content.legacy()`, so there is one implementation. They can be removed
@@ -238,7 +245,7 @@ Rules that hold now:
 - **No credential on a workspace route is a 401** even when
   `API_ALLOW_ANONYMOUS` is on. Anonymous access reaches the old routes only.
 
-Routes under `/api/workspaces/{workspace_slug}/` use `IsWorkspaceMember`, which
+Routes under `/workspaces/{workspace_slug}/` use `IsWorkspaceMember`, which
 resolves the workspace and leaves `view.workspace` and `view.membership` for
 the view. `access/test_workspaces.py` and `access/test_content.py` pin all of
 the above.
@@ -246,7 +253,7 @@ the above.
 **Account creation is staff-only** (`users/views.py`), and a non-staff user
 sees only their own account. Content is now scoped, so an account no longer
 opens all data, but sign-up is still closed. Re-opening it means: letting
-`POST /api/users/` through for anonymous callers with rate limiting, deciding
+`POST /users/` through for anonymous callers with rate limiting, deciding
 whether an address must be verified first, and accepting that every new account
 can read Open Ephany.
 
@@ -265,7 +272,7 @@ python manage.py create_apikey "Name" --workspace <slug>   # mint an API key for
 ## Releases
 
 The release number lives in `ephany_framework/version.py` (`VERSION`), not in
-the tag. `GET /api/version/` and the schema's `info.version` both report it,
+the tag. `GET /version/` and the schema's `info.version` both report it,
 and the web app refuses to run against a server older than the one it needs.
 
 - **Bump it when the API changes in a way a client could notice.** While the

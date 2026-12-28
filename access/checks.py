@@ -35,7 +35,7 @@ def anonymous_access_in_production(app_configs, **kwargs):
                 "The API is readable and writable without any credentials.",
                 hint=(
                     "API_ALLOW_ANONYMOUS is on while DEBUG is off, so every "
-                    "/api/ route is open to anyone who can reach this server. "
+                    "API route is open to anyone who can reach this server. "
                     "Unset API_ALLOW_ANONYMOUS to require a credential. If a "
                     "public API is what you want, silence this with "
                     "SILENCED_SYSTEM_CHECKS = ['access.W001']."

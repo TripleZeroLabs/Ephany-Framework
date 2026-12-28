@@ -1,5 +1,5 @@
 """
-Who may do what on /api/users/.
+Who may do what on /users/.
 
 Until per-workspace permissions exist, any authenticated user has full access
 to all data. That makes this endpoint the perimeter: an account is a key to
@@ -16,7 +16,7 @@ from access.models import APIClient
 
 User = get_user_model()
 
-USERS_URL = "/api/users/"
+USERS_URL = "/users/"
 
 NEW_USER = {
     "username": "newcomer",

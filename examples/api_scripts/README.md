@@ -30,7 +30,7 @@ Point them somewhere else with environment variables, so you never have to edit
 a file to switch servers:
 
 ```
-EPHANY_BASE_URL=https://your-server/api EPHANY_API_KEY=abc123 python assets_get.py
+EPHANY_BASE_URL=https://your-server EPHANY_API_KEY=abc123 python assets_get.py
 ```
 
 ## Credentials
@@ -90,10 +90,10 @@ Detail endpoints like `/assets/1/` return a bare object with no envelope.
 Any Django field lookup works as a query parameter:
 
 ```
-/api/assets/?manufacturer__name__icontains=sony
-/api/assets/?type_id__iexact=pump-001
-/api/assets/?description__icontains=stainless
+/assets/?manufacturer__name__icontains=sony
+/assets/?type_id__iexact=pump-001
+/assets/?description__icontains=stainless
 ```
 
-`/api/docs/` lists what each endpoint accepts, generated from the code itself,
+`/docs/` lists what each endpoint accepts, generated from the code itself,
 so it cannot drift out of date the way a hand-written table would.

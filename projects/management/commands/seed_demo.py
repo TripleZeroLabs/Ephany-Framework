@@ -119,8 +119,8 @@ class Command(BaseCommand):
 
         self.say("\nTry it:")
         self.say("  python manage.py runserver")
-        self.say("  http://127.0.0.1:8000/api/docs/")
-        self.say("  curl 'http://127.0.0.1:8000/api/assets/'")
+        self.say("  http://127.0.0.1:8000/docs/")
+        self.say("  curl 'http://127.0.0.1:8000/assets/'")
 
     # -- catalog -------------------------------------------------------------
 

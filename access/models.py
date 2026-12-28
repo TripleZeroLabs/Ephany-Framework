@@ -56,7 +56,7 @@ class Workspace(models.Model):
     """
     A boundary around a set of data and the people allowed to touch it.
 
-    The slug appears in URLs (`/api/workspaces/{slug}/...`), so it is fixed at
+    The slug appears in URLs (`/workspaces/{slug}/...`), so it is fixed at
     creation. Clients store those URLs; a slug that could change would break
     them without any error on the side that changed it.
     """

@@ -21,7 +21,7 @@ from users.views import UserViewSet
 from ephany_framework.views import VersionView
 
 # What a workspace owns, by route name. Listed once and registered twice:
-# under /api/workspaces/{workspace_slug}/, and as the old read-only routes.
+# under /workspaces/{workspace_slug}/, and as the old read-only routes.
 CONTENT_ROUTES = [
     # Assets
     ('assets', assets_views.AssetViewSet, assets_views.LegacyAssetViewSet),
@@ -48,9 +48,9 @@ CONTENT_ROUTES = [
 router = DefaultRouter()
 
 # Everything that belongs to one workspace hangs off its slug:
-# /api/workspaces/{workspace_slug}/assets/, .../members/ and so on. A
+# /workspaces/{workspace_slug}/assets/, .../members/ and so on. A
 # SimpleRouter, because a DefaultRouter would add an API root at
-# /api/workspaces/{slug}/ and shadow the workspace's own detail route.
+# /workspaces/{slug}/ and shadow the workspace's own detail route.
 workspace_router = SimpleRouter()
 workspace_router.register(r'members', MembershipViewSet, basename='workspace-member')
 
@@ -66,33 +66,40 @@ router.register(r'users', UserViewSet)
 # Workspaces
 router.register(r'workspaces', WorkspaceViewSet)
 
-urlpatterns = [
-    path('', RedirectView.as_view(url='admin/', permanent=False), name='index'),
-    path('admin/', admin.site.urls),
-
-    # API Routes
-    path('api/', include(router.urls)),
-    path('api/workspaces/<slug:workspace_slug>/', include(workspace_router.urls)),
+# The whole API. Paths here carry no prefix; urlpatterns below decides where
+# they are served.
+api_urlpatterns = [
+    path('', include(router.urls)),
+    path('workspaces/<slug:workspace_slug>/', include(workspace_router.urls)),
 
     # OpenAPI 3 schema and browsable documentation.
     # The raw spec is also committed at the repo root as openapi.yaml.
-    path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
-    path(
-        'api/docs/',
-        SpectacularSwaggerView.as_view(url_name='schema'),
-        name='swagger-ui',
-    ),
-    path(
-        'api/redoc/',
-        SpectacularRedocView.as_view(url_name='schema'),
-        name='redoc',
-    ),
+    # The schema's address is relative, so each copy of the docs loads the
+    # schema from beside itself.
+    path('schema/', SpectacularAPIView.as_view(), name='schema'),
+    path('docs/', SpectacularSwaggerView.as_view(url='../schema/'), name='swagger-ui'),
+    path('redoc/', SpectacularRedocView.as_view(url='../schema/'), name='redoc'),
 
     # Auth Endpoint: POST username/password to receive a Token
-    path('api/login/', CustomAuthToken.as_view(), name='api_token_auth'),
+    path('login/', CustomAuthToken.as_view(), name='api_token_auth'),
 
     # Which release this server runs; reachable without credentials.
-    path('api/version/', VersionView.as_view(), name='api_version'),
+    path('version/', VersionView.as_view(), name='api_version'),
+]
+
+urlpatterns = [
+    # Before the API, whose own index would otherwise answer here.
+    path('', RedirectView.as_view(url='admin/', permanent=False), name='index'),
+    path('admin/', admin.site.urls),
+
+    # The API was served only under /api/ up to 0.3.0. Clients configured with
+    # that address keep working: same views, same answers, and pagination links
+    # that stay under /api/. Left out of the schema by
+    # ephany_framework.schema.exclude_api_alias.
+    path('api/', include(api_urlpatterns)),
+
+    # The API itself. After the alias, because reverse() uses the last match.
+    path('', include(api_urlpatterns)),
 ]
 
 # --- Admin Customization ---

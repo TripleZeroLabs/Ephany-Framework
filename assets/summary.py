@@ -1,8 +1,8 @@
 """
 Aggregate view of one catalog asset across the whole portfolio.
 
-This answers the question a catalog alone cannot. `/api/assets/{id}/` says what
-a thing is; `/api/instances/?asset={id}` says every place it occurs, one
+This answers the question a catalog alone cannot. `/assets/{id}/` says what
+a thing is; `/instances/?asset={id}` says every place it occurs, one
 fully-hydrated row at a time, leaving the caller to aggregate. Neither answers
 "a manufacturer discontinued this part — how exposed am I, and where?"
 
@@ -47,7 +47,7 @@ def current_instances(asset):
 
 
 def asset_summary(asset):
-    """Build the payload for GET /api/assets/{id}/summary/."""
+    """Build the payload for GET /assets/{id}/summary/."""
     rows = list(
         current_instances(asset)
         .values(

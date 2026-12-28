@@ -16,10 +16,10 @@ API designed to be consumed by modern frontend applications (desktop, web, mobil
 *   **Asset Management:** Track building assets (fixtures, equipment, components, and more) with metadata that is relevant to the design, construction, and procurement process.
 *   **Project Tracking:** Manage projects in respect to their relevant assets (per milestone).
 *   **API First:** Fully decoupled architecture using Django REST Framework.
-*   **Self-Describing:** A complete OpenAPI 3 schema is served at `/api/schema/` and committed to the repo as `openapi.yaml`, so clients, SDKs, and coding agents can discover the API without reading the source.
+*   **Self-Describing:** A complete OpenAPI 3 schema is served at `/schema/` and committed to the repo as `openapi.yaml`, so clients, SDKs, and coding agents can discover the API without reading the source.
 *   **Worked Examples:** The [`examples/`](examples/) folder ships readable, runnable integrations you can copy and point at your own systems.
 *   **Versioned Standards:** Define what a site *should* contain, and see how each one actually differs - without a spec revision making every existing site look broken.
-*   **Portfolio Summaries:** `GET /api/assets/{id}/summary/` answers "a manufacturer discontinued this part - how many are in the field, where, and what does replacing them cost?" in one request.
+*   **Portfolio Summaries:** `GET /assets/{id}/summary/` answers "a manufacturer discontinued this part - how many are in the field, where, and what does replacing them cost?" in one request.
 
 ## Tech Stack
 
@@ -131,8 +131,13 @@ Follow the prompts to set your username, email, and password.
 python manage.py runserver
 ```
 
-By default, the API will be available at `http://127.0.0.1:8000/api`.  
+By default, the API will be available at `http://127.0.0.1:8000`.  
 The Admin panel is at `http://127.0.0.1:8000/admin/`.
+
+Up to 0.3.0 the API was served only under `/api/`. That address still works,
+with the same routes and answers, so a client whose base URL ends in `/api`
+needs no change. A reverse proxy in front of the server must forward the root
+paths too, not just `/api/`.
 
 ---
 
@@ -143,7 +148,7 @@ useful question sits between them: *a manufacturer just discontinued a part -
 how exposed am I?*
 
 ```
-curl http://127.0.0.1:8000/api/assets/40/summary/
+curl http://127.0.0.1:8000/assets/40/summary/
 ```
 
 ```json
@@ -173,7 +178,7 @@ units and 9 displays." A `Snapshot` records which version it was built to, so
 drift is the gap between the two:
 
 ```
-curl http://127.0.0.1:8000/api/snapshots/45/drift/
+curl http://127.0.0.1:8000/snapshots/45/drift/
 ```
 
 ```json
@@ -197,7 +202,7 @@ Stamp a standard into a new site with one call. Writing goes through the
 workspace routes and needs a credential (see [Workspaces and roles](#workspaces-and-roles)):
 
 ```
-curl -X POST http://127.0.0.1:8000/api/workspaces/open-ephany/projects/12/instantiate/ \
+curl -X POST http://127.0.0.1:8000/workspaces/open-ephany/projects/12/instantiate/ \
   -H "X-API-Key: <key>" -H "Content-Type: application/json" \
   -d '{"prototype": 4, "name": "Phase 1: Design Intent", "date": "2026-03-04"}'
 ```
@@ -215,9 +220,9 @@ The API describes itself. Once the server is running:
 
 | URL | What it is |
 | --- | --- |
-| `http://127.0.0.1:8000/api/docs/` | Swagger UI — browse and try every endpoint |
-| `http://127.0.0.1:8000/api/redoc/` | ReDoc — the same schema, reference-style |
-| `http://127.0.0.1:8000/api/schema/` | The raw OpenAPI 3 document |
+| `http://127.0.0.1:8000/docs/` | Swagger UI — browse and try every endpoint |
+| `http://127.0.0.1:8000/redoc/` | ReDoc — the same schema, reference-style |
+| `http://127.0.0.1:8000/schema/` | The raw OpenAPI 3 document |
 
 These three routes stay reachable even when API key authentication is enabled,
 since the schema describes the API's shape without exposing any records. If you
@@ -245,11 +250,11 @@ described accurately, which keeps the committed spec honest.
 ### Which version a server runs
 
 ```
-curl http://127.0.0.1:8000/api/version/
+curl http://127.0.0.1:8000/version/
 ```
 
 ```json
-{"version": "0.3.0", "commit": "2d1a35d"}
+{"version": "0.4.0", "commit": "2d1a35d"}
 ```
 
 No credentials are needed. Releases are tagged `v<version>` on GitHub; a change
@@ -277,7 +282,7 @@ On a fresh clone the API answers unauthenticated requests, so the examples
 below work immediately:
 
 ```
-curl http://127.0.0.1:8000/api/assets/
+curl http://127.0.0.1:8000/assets/
 ```
 
 That is controlled by `API_ALLOW_ANONYMOUS`, which **defaults to `DJANGO_DEBUG`**.
@@ -303,7 +308,7 @@ abc123xyz...
 Use it on that workspace's routes, where it can read and write as an editor:
 
 ```
-curl -H "X-API-Key: abc123xyz" http://127.0.0.1:8000/api/workspaces/open-ephany/assets/
+curl -H "X-API-Key: abc123xyz" http://127.0.0.1:8000/workspaces/open-ephany/assets/
 ```
 
 A key is tied to one workspace and cannot reach any other. Without
@@ -326,7 +331,7 @@ because credentials in a URL end up in access logs, browser history, and
 ### Obtaining an auth token
 
 ```
-curl -X POST http://127.0.0.1:8000/api/login/ \
+curl -X POST http://127.0.0.1:8000/login/ \
   -H "Content-Type: application/json" \
   -d '{"username": "you", "password": "your-password"}'
 ```
@@ -335,7 +340,7 @@ curl -X POST http://127.0.0.1:8000/api/login/ \
 {"token": "9944b09...", "user_id": 1, "email": "you@example.com"}
 ```
 
-`/api/login/` and the schema and docs routes are always reachable without
+`/login/` and the schema and docs routes are always reachable without
 credentials — they declare that on the view itself, so there is no list of
 exempt URL paths to keep in sync.
 
@@ -347,13 +352,13 @@ a member of the shared **Open Ephany** workspace and joins it as a Viewer.
 
 | Route | Does |
 | --- | --- |
-| `GET /api/workspaces/` | The workspaces you belong to, with your role in each |
-| `POST /api/workspaces/` | Create one. You become its admin |
-| `PATCH /api/workspaces/{slug}/` | Rename it (admins) |
-| `GET /api/workspaces/{slug}/members/` | Its members (admins); otherwise just you |
-| `POST /api/workspaces/{slug}/members/` | Add an existing user by `username` or `email` (admins) |
-| `PATCH /api/workspaces/{slug}/members/{id}/` | Change a role (admins) |
-| `DELETE /api/workspaces/{slug}/members/{id}/` | Remove a member, or leave |
+| `GET /workspaces/` | The workspaces you belong to, with your role in each |
+| `POST /workspaces/` | Create one. You become its admin |
+| `PATCH /workspaces/{slug}/` | Rename it (admins) |
+| `GET /workspaces/{slug}/members/` | Its members (admins); otherwise just you |
+| `POST /workspaces/{slug}/members/` | Add an existing user by `username` or `email` (admins) |
+| `PATCH /workspaces/{slug}/members/{id}/` | Change a role (admins) |
+| `DELETE /workspaces/{slug}/members/{id}/` | Remove a member, or leave |
 
 These need a signed-in user: a token or a session, not an API key.
 
@@ -366,20 +371,20 @@ attributes and vendors, and a name or ID only has to be unique within it.
 All content is served under the workspace:
 
 ```
-/api/workspaces/{slug}/assets/
-/api/workspaces/{slug}/categories/
-/api/workspaces/{slug}/manufacturers/
-/api/workspaces/{slug}/attributes/
-/api/workspaces/{slug}/attribute-choices/
-/api/workspaces/{slug}/files/
-/api/workspaces/{slug}/vendors/
-/api/workspaces/{slug}/vendor-products/
-/api/workspaces/{slug}/prototypes/
-/api/workspaces/{slug}/prototype-items/
-/api/workspaces/{slug}/sites/
-/api/workspaces/{slug}/projects/
-/api/workspaces/{slug}/snapshots/
-/api/workspaces/{slug}/instances/
+/workspaces/{slug}/assets/
+/workspaces/{slug}/categories/
+/workspaces/{slug}/manufacturers/
+/workspaces/{slug}/attributes/
+/workspaces/{slug}/attribute-choices/
+/workspaces/{slug}/files/
+/workspaces/{slug}/vendors/
+/workspaces/{slug}/vendor-products/
+/workspaces/{slug}/prototypes/
+/workspaces/{slug}/prototype-items/
+/workspaces/{slug}/sites/
+/workspaces/{slug}/projects/
+/workspaces/{slug}/snapshots/
+/workspaces/{slug}/instances/
 ```
 
 | Who | Can |
@@ -396,7 +401,7 @@ never issued.
 #### Deprecated top-level routes
 
 The same resources are still served without the workspace prefix
-(`/api/assets/`, `/api/projects/` and so on) for clients written before
+(`/assets/`, `/projects/` and so on) for clients written before
 workspaces existed. They are **read-only** and show **Open Ephany only**. They
 are marked deprecated in the schema and will be removed once nothing calls
 them; move clients to the workspace routes.
@@ -419,11 +424,11 @@ The framework exposes a powerful REST API. Below is an example of how to search 
 
 ### Request
 
-**Endpoint:** `GET /api/assets/`  
+**Endpoint:** `GET /assets/`  
 **Filter:** `?manufacturer__name__icontains=Sony`
 
 ```
-curl -X GET "http://127.0.0.1:8000/api/assets/?manufacturer__name__icontains=Sony" -H "Content-Type: application/json"
+curl -X GET "http://127.0.0.1:8000/assets/?manufacturer__name__icontains=Sony" -H "Content-Type: application/json"
 ```
 
 This works as-is on a fresh clone. Once anonymous access is off — that is, once
@@ -497,7 +502,7 @@ python manage.py sync_projects_from_smartsheet <API_KEY> --dry-run
 * [BIM Integration and Units](docs/bim-integration.md) — how `AssetAttribute`
   carries Autodesk ForgeTypeId schemas, and how values convert between a user's
   preferred units and the base-metric values stored in the database.
-* `/api/docs/` — the full endpoint reference, generated from the code.
+* `/docs/` — the full endpoint reference, generated from the code.
 
 ---
 

@@ -29,7 +29,7 @@ def open_workspace():
 
 
 # Writes go through the workspace routes; the old top-level ones are read-only.
-WORKSPACE_API = "/api/workspaces/open-ephany"
+WORKSPACE_API = "/workspaces/open-ephany"
 
 
 def log_in_an_editor(client):
@@ -76,7 +76,7 @@ class SnapshotDriftTests(TestCase):
         return snapshot
 
     def drift(self, snapshot):
-        response = self.client.get(f"/api/snapshots/{snapshot.id}/drift/")
+        response = self.client.get(f"/snapshots/{snapshot.id}/drift/")
         self.assertEqual(response.status_code, 200)
         return response.json()
 
@@ -167,7 +167,7 @@ class SnapshotDriftTests(TestCase):
         """"No baseline" is a different answer from "no differences"."""
         snapshot = Snapshot.objects.create(project=self.project, name="Ad hoc", date=DATE)
 
-        response = self.client.get(f"/api/snapshots/{snapshot.id}/drift/")
+        response = self.client.get(f"/snapshots/{snapshot.id}/drift/")
 
         self.assertEqual(response.status_code, 409)
         self.assertIn("no prototype", response.json()["detail"])
@@ -182,7 +182,7 @@ class SnapshotDriftTests(TestCase):
         self.assertEqual(payload["summary"]["units_expected"], 14)
 
     def test_unknown_snapshot_is_404(self):
-        self.assertEqual(self.client.get("/api/snapshots/999999/drift/").status_code, 404)
+        self.assertEqual(self.client.get("/snapshots/999999/drift/").status_code, 404)
 
 
 @override_settings(**OPEN_API)
@@ -238,7 +238,7 @@ class InstantiateTests(TestCase):
         """Stamping a standard and then measuring against it must agree."""
         snapshot_id = self.instantiate().json()["snapshot"]["id"]
 
-        drift = self.client.get(f"/api/snapshots/{snapshot_id}/drift/").json()
+        drift = self.client.get(f"/snapshots/{snapshot_id}/drift/").json()
 
         self.assertTrue(drift["summary"]["is_compliant"])
         self.assertEqual(drift["summary"]["short"], 0)
@@ -285,7 +285,7 @@ class PrototypeEndpointTests(TestCase):
         Prototype.objects.create(workspace=open_workspace(), code="OTHER", version="1.0", name="Other")
 
     def test_lists_standards_with_their_items(self):
-        payload = self.client.get("/api/prototypes/").json()
+        payload = self.client.get("/prototypes/").json()
 
         standard = next(p for p in payload["results"] if p["code"] == "STD")
         self.assertEqual(standard["item_count"], 1)
@@ -295,13 +295,13 @@ class PrototypeEndpointTests(TestCase):
     def test_filters_to_one_standards_revisions(self):
         Prototype.objects.create(workspace=open_workspace(), code="STD", version="2.0", name="Standard")
 
-        payload = self.client.get("/api/prototypes/?code=STD").json()
+        payload = self.client.get("/prototypes/?code=STD").json()
 
         self.assertEqual(payload["count"], 2)
         self.assertEqual({p["version"] for p in payload["results"]}, {"1.0", "2.0"})
 
     def test_reports_whether_a_version_is_locked(self):
-        payload = self.client.get("/api/prototypes/").json()
+        payload = self.client.get("/prototypes/").json()
         standard = next(p for p in payload["results"] if p["code"] == "STD")
         self.assertFalse(standard["is_locked"])
 
@@ -310,7 +310,7 @@ class PrototypeEndpointTests(TestCase):
             project=project, name="As-Built", date=DATE, prototype=self.v1
         )
 
-        payload = self.client.get("/api/prototypes/").json()
+        payload = self.client.get("/prototypes/").json()
         standard = next(p for p in payload["results"] if p["code"] == "STD")
         self.assertTrue(standard["is_locked"])
         self.assertEqual(standard["snapshot_count"], 1)

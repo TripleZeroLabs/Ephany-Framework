@@ -108,7 +108,7 @@ def build_content(workspace):
 
 
 def url(workspace, prefix, obj=None, action=None):
-    path = f"/api/workspaces/{workspace.slug}/{prefix}/"
+    path = f"/workspaces/{workspace.slug}/{prefix}/"
     if obj is not None:
         path += f"{obj.pk}/"
     if action:
@@ -202,7 +202,7 @@ class IsolationTests(ContentTestCase):
                     client.get(url(self.other, prefix, self.theirs[prefix])).status_code, 404
                 )
                 self.assertEqual(
-                    client.get(f"/api/workspaces/no-such-place/{prefix}/").status_code, 404
+                    client.get(f"/workspaces/no-such-place/{prefix}/").status_code, 404
                 )
 
     def test_no_credential_is_a_401_even_when_anonymous_access_is_on(self):
@@ -655,7 +655,7 @@ class UniquenessTests(ContentTestCase):
 
 
 class OldRouteTests(ContentTestCase):
-    """`/api/assets/` and the rest: read-only, and Open Ephany only."""
+    """`/assets/` and the rest: read-only, and Open Ephany only."""
 
     @classmethod
     def setUpTestData(cls):
@@ -663,7 +663,7 @@ class OldRouteTests(ContentTestCase):
         cls.shared = build_content(cls.open)
 
     def old(self, prefix, obj=None, action=None):
-        path = f"/api/{prefix}/"
+        path = f"/{prefix}/"
         if obj is not None:
             path += f"{obj.pk}/"
         if action:
@@ -767,7 +767,7 @@ class APIKeyTests(ContentTestCase):
         self.assertEqual(
             client.get(url(self.acme, "assets", self.theirs["assets"])).status_code, 404
         )
-        self.assertEqual(client.get("/api/workspaces/no-such-place/assets/").status_code, 404)
+        self.assertEqual(client.get("/workspaces/no-such-place/assets/").status_code, 404)
 
     def test_a_workspace_key_cannot_link_across_workspaces(self):
         response = with_key(self.bound.key).post(
@@ -780,28 +780,28 @@ class APIKeyTests(ContentTestCase):
     def test_a_workspace_key_is_not_a_person(self):
         """It edits content. It does not manage members or list workspaces."""
         client = with_key(self.bound.key)
-        self.assertEqual(client.get(f"/api/workspaces/{self.acme.slug}/members/").status_code, 403)
-        self.assertEqual(client.get("/api/workspaces/").status_code, 403)
+        self.assertEqual(client.get(f"/workspaces/{self.acme.slug}/members/").status_code, 403)
+        self.assertEqual(client.get("/workspaces/").status_code, 403)
 
     def test_a_key_without_a_workspace_is_refused_on_workspace_routes(self):
         """The same answer for a real slug and a made-up one."""
         client = with_key(self.unbound.key)
         real = client.get(url(self.acme, "assets"))
-        made_up = client.get("/api/workspaces/no-such-place/assets/")
+        made_up = client.get("/workspaces/no-such-place/assets/")
         self.assertEqual(real.status_code, 403)
         self.assertEqual(real.content, made_up.content)
 
     def test_a_key_without_a_workspace_keeps_the_old_routes_read_only(self):
         client = with_key(self.unbound.key)
-        self.assertEqual(client.get("/api/assets/").status_code, 200)
-        self.assertEqual(client.post("/api/manufacturers/", {"name": "X"}, format="json").status_code, 405)
+        self.assertEqual(client.get("/assets/").status_code, 200)
+        self.assertEqual(client.post("/manufacturers/", {"name": "X"}, format="json").status_code, 405)
 
     def test_an_inactive_key_is_refused_everywhere(self):
         self.bound.is_active = False
         self.bound.save()
         client = with_key(self.bound.key)
         self.assertEqual(client.get(url(self.acme, "assets")).status_code, 403)
-        self.assertEqual(client.get("/api/assets/").status_code, 403)
+        self.assertEqual(client.get("/assets/").status_code, 403)
 
     def test_create_apikey_can_bind_a_workspace(self):
         out = StringIO()

@@ -9,8 +9,9 @@ import os
 
 import requests
 
-# Where the API lives. Point this at your own server when you have one.
-BASE_URL = os.getenv("EPHANY_BASE_URL", "http://127.0.0.1:8000/api")
+# Where the API lives, used exactly as given. Point this at your own server when
+# you have one. Servers older than 0.4.0 need /api on the end.
+BASE_URL = os.getenv("EPHANY_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
 
 # Optional. On a fresh local install with DEBUG on, the API answers
 # unauthenticated requests and you can leave this empty. Once the server is

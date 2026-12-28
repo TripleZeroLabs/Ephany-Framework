@@ -29,7 +29,7 @@ from access.models import APIClient
 User = get_user_model()
 
 # Any DRF route governed by the default permission class works as the probe.
-API_URL = "/api/assets/"
+API_URL = "/assets/"
 
 CLOSED = {"API_ALLOW_ANONYMOUS": False}
 OPEN = {"API_ALLOW_ANONYMOUS": True}

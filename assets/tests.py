@@ -60,7 +60,7 @@ class PaginationStabilityTests(TestCase):
         return seen
 
     def test_default_ordering_visits_every_row_once(self):
-        seen = self._walk_pages("/api/assets/?")
+        seen = self._walk_pages("/assets/?")
 
         self.assertEqual(len(seen), 10, "paging returned a different number of rows")
         self.assertEqual(len(set(seen)), 10, "a row appeared on more than one page")
@@ -72,13 +72,13 @@ class PaginationStabilityTests(TestCase):
         Every asset here has the same name, so without a tiebreaker the
         database is free to order the ties differently for each page query.
         """
-        seen = self._walk_pages("/api/assets/?ordering=name&")
+        seen = self._walk_pages("/assets/?ordering=name&")
 
         self.assertEqual(len(set(seen)), 10, "a row was duplicated or skipped")
 
     def test_paging_is_repeatable(self):
         """The same page requested twice returns the same rows."""
-        url = "/api/assets/?ordering=name&page_size=3&page=2"
+        url = "/assets/?ordering=name&page_size=3&page=2"
         self.assertEqual(page_ids(self.client, url), page_ids(self.client, url))
 
     def test_reversing_the_sort_key_still_visits_every_row_once(self):
@@ -88,7 +88,7 @@ class PaginationStabilityTests(TestCase):
         ties, so '-name' orders nothing and the appended pk tiebreaker stays
         ascending. Completeness is the property that matters.
         """
-        seen = self._walk_pages("/api/assets/?ordering=-name&")
+        seen = self._walk_pages("/assets/?ordering=-name&")
 
         self.assertEqual(len(set(seen)), 10)
 
@@ -96,7 +96,7 @@ class PaginationStabilityTests(TestCase):
         """Django's own signal that a paginated queryset lacks an order."""
         with warnings.catch_warnings():
             warnings.simplefilter("error", UnorderedObjectListWarning)
-            self.assertEqual(self.client.get("/api/assets/").status_code, 200)
+            self.assertEqual(self.client.get("/assets/").status_code, 200)
 
 
 class EveryListEndpointIsTotallyOrderedTests(TestCase):
@@ -162,7 +162,7 @@ class StableOrderingFilterTests(TestCase):
         view = View()
         view.ordering_fields = list(ordering_fields)
 
-        request = Request(APIRequestFactory().get(f"/api/assets/?{query_string}"))
+        request = Request(APIRequestFactory().get(f"/assets/?{query_string}"))
         return StableOrderingFilter().get_ordering(request, Asset.objects.all(), view)
 
     def test_tiebreaker_is_appended_to_a_requested_ordering(self):
@@ -186,6 +186,6 @@ class StableOrderingFilterTests(TestCase):
 
         seen = []
         for page in (1, 2, 3, 4):
-            seen += page_ids(self.client, f"/api/vendors/?ordering=name&page_size=2&page={page}")
+            seen += page_ids(self.client, f"/vendors/?ordering=name&page_size=2&page={page}")
 
         self.assertEqual(len(set(seen)), Vendor.objects.count())

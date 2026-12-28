@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Ephany Framework API
-  version: 0.3.0
+  version: 0.4.0
   description: |-
     Track a standard kit of parts across a portfolio of sites.
 
@@ -11,13 +11,13 @@ info:
     assets and instances carry `custom_fields` validated against the
     `AssetAttribute` schema.
 paths:
-  /api/assets/:
+  /assets/:
     get:
       operationId: assets_list
       description: |-
-        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/api/workspaces/{workspace_slug}/` instead; this one will be removed.
+        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/workspaces/{workspace_slug}/` instead; this one will be removed.
 
-        For the old top-level routes (`/api/assets/` and the rest).
+        For the old top-level routes (`/assets/` and the rest).
 
         Read-only, and fixed to the open workspace. They stay because the Revit
         plugin and the sync scripts still call them; they can be removed once
@@ -118,13 +118,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedAssetList'
           description: ''
-  /api/assets/{id}/:
+  /assets/{id}/:
     get:
       operationId: assets_retrieve
       description: |-
-        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/api/workspaces/{workspace_slug}/` instead; this one will be removed.
+        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/workspaces/{workspace_slug}/` instead; this one will be removed.
 
-        For the old top-level routes (`/api/assets/` and the rest).
+        For the old top-level routes (`/assets/` and the rest).
 
         Read-only, and fixed to the open workspace. They stay because the Revit
         plugin and the sync scripts still call them; they can be removed once
@@ -155,7 +155,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Asset'
           description: ''
-  /api/assets/{id}/summary/:
+  /assets/{id}/summary/:
     get:
       operationId: assets_summary_retrieve
       description: |-
@@ -195,15 +195,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/AssetSummary'
           description: ''
-  /api/assets/all_categories/:
+  /assets/all_categories/:
     get:
       operationId: assets_all_categories_list
       description: |-
-        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/api/workspaces/{workspace_slug}/` instead; this one will be removed.
+        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/workspaces/{workspace_slug}/` instead; this one will be removed.
 
         Custom action to return a non-paginated, complete list of unique
         asset categories for filter dropdowns in the frontend.
-        Endpoint: /api/assets/all_categories/
+        Endpoint: /assets/all_categories/
       summary: List every asset category, unpaginated
       parameters:
       - in: query
@@ -286,14 +286,14 @@ paths:
                 items:
                   $ref: '#/components/schemas/CategoryList'
           description: ''
-  /api/assets/all_manufacturers/:
+  /assets/all_manufacturers/:
     get:
       operationId: assets_all_manufacturers_list
       description: |-
-        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/api/workspaces/{workspace_slug}/` instead; this one will be removed.
+        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/workspaces/{workspace_slug}/` instead; this one will be removed.
 
         Returns a non-paginated list of all manufacturers for filter dropdowns.
-        Endpoint: /api/assets/all_manufacturers/
+        Endpoint: /assets/all_manufacturers/
       summary: List every manufacturer, unpaginated
       parameters:
       - in: query
@@ -376,15 +376,15 @@ paths:
                 items:
                   $ref: '#/components/schemas/Manufacturer'
           description: ''
-  /api/attribute-choices/:
+  /attribute-choices/:
     get:
       operationId: attribute_choices_list
       description: |-
-        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/api/workspaces/{workspace_slug}/` instead; this one will be removed.
+        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/workspaces/{workspace_slug}/` instead; this one will be removed.
 
         Full CRUD endpoint for picklist choices belonging to a 'choice'-type AssetAttribute.
-        Supports filtering by attribute id: /api/attribute-choices/?attribute=<id>
-        Supports filtering by attribute name: /api/attribute-choices/?attribute__name=<name>
+        Supports filtering by attribute id: /attribute-choices/?attribute=<id>
+        Supports filtering by attribute name: /attribute-choices/?attribute__name=<name>
       parameters:
       - in: query
         name: attribute
@@ -430,15 +430,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedAssetAttributeChoiceList'
           description: ''
-  /api/attribute-choices/{id}/:
+  /attribute-choices/{id}/:
     get:
       operationId: attribute_choices_retrieve
       description: |-
-        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/api/workspaces/{workspace_slug}/` instead; this one will be removed.
+        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/workspaces/{workspace_slug}/` instead; this one will be removed.
 
         Full CRUD endpoint for picklist choices belonging to a 'choice'-type AssetAttribute.
-        Supports filtering by attribute id: /api/attribute-choices/?attribute=<id>
-        Supports filtering by attribute name: /api/attribute-choices/?attribute__name=<name>
+        Supports filtering by attribute id: /attribute-choices/?attribute=<id>
+        Supports filtering by attribute name: /attribute-choices/?attribute__name=<name>
       parameters:
       - in: path
         name: id
@@ -460,14 +460,14 @@ paths:
               schema:
                 $ref: '#/components/schemas/AssetAttributeChoice'
           description: ''
-  /api/attributes/:
+  /attributes/:
     get:
       operationId: attributes_list
       description: |-
-        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/api/workspaces/{workspace_slug}/` instead; this one will be removed.
+        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/workspaces/{workspace_slug}/` instead; this one will be removed.
 
         Full CRUD endpoint for asset custom attribute definitions.
-        Choices are nested inline for read. Manage choices via /api/attribute-choices/.
+        Choices are nested inline for read. Manage choices via /attribute-choices/.
       parameters:
       - name: ordering
         required: false
@@ -507,14 +507,14 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedAssetAttributeList'
           description: ''
-  /api/attributes/{id}/:
+  /attributes/{id}/:
     get:
       operationId: attributes_retrieve
       description: |-
-        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/api/workspaces/{workspace_slug}/` instead; this one will be removed.
+        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/workspaces/{workspace_slug}/` instead; this one will be removed.
 
         Full CRUD endpoint for asset custom attribute definitions.
-        Choices are nested inline for read. Manage choices via /api/attribute-choices/.
+        Choices are nested inline for read. Manage choices via /attribute-choices/.
       parameters:
       - in: path
         name: id
@@ -536,13 +536,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/AssetAttribute'
           description: ''
-  /api/categories/:
+  /categories/:
     get:
       operationId: categories_list
       description: |-
-        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/api/workspaces/{workspace_slug}/` instead; this one will be removed.
+        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/workspaces/{workspace_slug}/` instead; this one will be removed.
 
-        For the old top-level routes (`/api/assets/` and the rest).
+        For the old top-level routes (`/assets/` and the rest).
 
         Read-only, and fixed to the open workspace. They stay because the Revit
         plugin and the sync scripts still call them; they can be removed once
@@ -579,13 +579,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedAssetCategoryList'
           description: ''
-  /api/categories/{id}/:
+  /categories/{id}/:
     get:
       operationId: categories_retrieve
       description: |-
-        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/api/workspaces/{workspace_slug}/` instead; this one will be removed.
+        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/workspaces/{workspace_slug}/` instead; this one will be removed.
 
-        For the old top-level routes (`/api/assets/` and the rest).
+        For the old top-level routes (`/assets/` and the rest).
 
         Read-only, and fixed to the open workspace. They stay because the Revit
         plugin and the sync scripts still call them; they can be removed once
@@ -616,13 +616,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/AssetCategory'
           description: ''
-  /api/files/:
+  /files/:
     get:
       operationId: files_list
       description: |-
-        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/api/workspaces/{workspace_slug}/` instead; this one will be removed.
+        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/workspaces/{workspace_slug}/` instead; this one will be removed.
 
-        For the old top-level routes (`/api/assets/` and the rest).
+        For the old top-level routes (`/assets/` and the rest).
 
         Read-only, and fixed to the open workspace. They stay because the Revit
         plugin and the sync scripts still call them; they can be removed once
@@ -659,13 +659,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedAssetFileList'
           description: ''
-  /api/files/{id}/:
+  /files/{id}/:
     get:
       operationId: files_retrieve
       description: |-
-        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/api/workspaces/{workspace_slug}/` instead; this one will be removed.
+        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/workspaces/{workspace_slug}/` instead; this one will be removed.
 
-        For the old top-level routes (`/api/assets/` and the rest).
+        For the old top-level routes (`/assets/` and the rest).
 
         Read-only, and fixed to the open workspace. They stay because the Revit
         plugin and the sync scripts still call them; they can be removed once
@@ -696,11 +696,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/AssetFile'
           description: ''
-  /api/instances/:
+  /instances/:
     get:
       operationId: instances_list
       description: |-
-        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/api/workspaces/{workspace_slug}/` instead; this one will be removed.
+        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/workspaces/{workspace_slug}/` instead; this one will be removed.
 
         ViewSet for AssetInstances.
 
@@ -747,11 +747,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedAssetInstanceList'
           description: ''
-  /api/instances/{id}/:
+  /instances/{id}/:
     get:
       operationId: instances_retrieve
       description: |-
-        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/api/workspaces/{workspace_slug}/` instead; this one will be removed.
+        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/workspaces/{workspace_slug}/` instead; this one will be removed.
 
         ViewSet for AssetInstances.
 
@@ -778,7 +778,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/AssetInstance'
           description: ''
-  /api/login/:
+  /login/:
     post:
       operationId: login_create
       description: |-
@@ -809,11 +809,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/AuthTokenResponse'
           description: ''
-  /api/manufacturers/:
+  /manufacturers/:
     get:
       operationId: manufacturers_list
       description: |-
-        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/api/workspaces/{workspace_slug}/` instead; this one will be removed.
+        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/workspaces/{workspace_slug}/` instead; this one will be removed.
 
         ViewSet for viewing and editing manufacturers.
         Supports search by name and ordering.
@@ -868,11 +868,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedManufacturerList'
           description: ''
-  /api/manufacturers/{id}/:
+  /manufacturers/{id}/:
     get:
       operationId: manufacturers_retrieve
       description: |-
-        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/api/workspaces/{workspace_slug}/` instead; this one will be removed.
+        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/workspaces/{workspace_slug}/` instead; this one will be removed.
 
         ViewSet for viewing and editing manufacturers.
         Supports search by name and ordering.
@@ -897,11 +897,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/Manufacturer'
           description: ''
-  /api/projects/:
+  /projects/:
     get:
       operationId: projects_list
       description: |-
-        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/api/workspaces/{workspace_slug}/` instead; this one will be removed.
+        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/workspaces/{workspace_slug}/` instead; this one will be removed.
 
         ViewSet for managing Projects.
 
@@ -964,11 +964,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedProjectList'
           description: ''
-  /api/projects/{id}/:
+  /projects/{id}/:
     get:
       operationId: projects_retrieve
       description: |-
-        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/api/workspaces/{workspace_slug}/` instead; this one will be removed.
+        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/workspaces/{workspace_slug}/` instead; this one will be removed.
 
         ViewSet for managing Projects.
 
@@ -995,11 +995,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/Project'
           description: ''
-  /api/prototype-items/:
+  /prototype-items/:
     get:
       operationId: prototype_items_list
       description: |-
-        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/api/workspaces/{workspace_slug}/` instead; this one will be removed.
+        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/workspaces/{workspace_slug}/` instead; this one will be removed.
 
         Individual lines of a standard.
 
@@ -1047,11 +1047,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedPrototypeItemList'
           description: ''
-  /api/prototype-items/{id}/:
+  /prototype-items/{id}/:
     get:
       operationId: prototype_items_retrieve
       description: |-
-        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/api/workspaces/{workspace_slug}/` instead; this one will be removed.
+        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/workspaces/{workspace_slug}/` instead; this one will be removed.
 
         Individual lines of a standard.
 
@@ -1079,11 +1079,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/PrototypeItem'
           description: ''
-  /api/prototypes/:
+  /prototypes/:
     get:
       operationId: prototypes_list
       description: |-
-        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/api/workspaces/{workspace_slug}/` instead; this one will be removed.
+        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/workspaces/{workspace_slug}/` instead; this one will be removed.
 
         Versioned standard kits of parts.
 
@@ -1146,11 +1146,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedPrototypeList'
           description: ''
-  /api/prototypes/{id}/:
+  /prototypes/{id}/:
     get:
       operationId: prototypes_retrieve
       description: |-
-        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/api/workspaces/{workspace_slug}/` instead; this one will be removed.
+        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/workspaces/{workspace_slug}/` instead; this one will be removed.
 
         Versioned standard kits of parts.
 
@@ -1179,11 +1179,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/Prototype'
           description: ''
-  /api/sites/:
+  /sites/:
     get:
       operationId: sites_list
       description: |-
-        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/api/workspaces/{workspace_slug}/` instead; this one will be removed.
+        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/workspaces/{workspace_slug}/` instead; this one will be removed.
 
         ViewSet for managing Sites.
       parameters:
@@ -1225,11 +1225,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedSiteList'
           description: ''
-  /api/sites/{id}/:
+  /sites/{id}/:
     get:
       operationId: sites_retrieve
       description: |-
-        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/api/workspaces/{workspace_slug}/` instead; this one will be removed.
+        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/workspaces/{workspace_slug}/` instead; this one will be removed.
 
         ViewSet for managing Sites.
       parameters:
@@ -1253,11 +1253,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/Site'
           description: ''
-  /api/snapshots/:
+  /snapshots/:
     get:
       operationId: snapshots_list
       description: |-
-        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/api/workspaces/{workspace_slug}/` instead; this one will be removed.
+        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/workspaces/{workspace_slug}/` instead; this one will be removed.
 
         ViewSet for Project Snapshots.
 
@@ -1303,11 +1303,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedSnapshotList'
           description: ''
-  /api/snapshots/{id}/:
+  /snapshots/{id}/:
     get:
       operationId: snapshots_retrieve
       description: |-
-        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/api/workspaces/{workspace_slug}/` instead; this one will be removed.
+        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/workspaces/{workspace_slug}/` instead; this one will be removed.
 
         ViewSet for Project Snapshots.
 
@@ -1333,7 +1333,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Snapshot'
           description: ''
-  /api/snapshots/{id}/drift/:
+  /snapshots/{id}/drift/:
     get:
       operationId: snapshots_drift_retrieve
       description: |-
@@ -1374,7 +1374,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/SnapshotDrift'
           description: ''
-  /api/users/:
+  /users/:
     get:
       operationId: users_list
       description: |-
@@ -1436,7 +1436,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/User'
           description: ''
-  /api/users/{id}/:
+  /users/{id}/:
     get:
       operationId: users_retrieve
       description: |-
@@ -1556,13 +1556,13 @@ paths:
       responses:
         '204':
           description: No response body
-  /api/vendor-products/:
+  /vendor-products/:
     get:
       operationId: vendor_products_list
       description: |-
-        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/api/workspaces/{workspace_slug}/` instead; this one will be removed.
+        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/workspaces/{workspace_slug}/` instead; this one will be removed.
 
-        For the old top-level routes (`/api/assets/` and the rest).
+        For the old top-level routes (`/assets/` and the rest).
 
         Read-only, and fixed to the open workspace. They stay because the Revit
         plugin and the sync scripts still call them; they can be removed once
@@ -1619,13 +1619,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedVendorProductList'
           description: ''
-  /api/vendor-products/{id}/:
+  /vendor-products/{id}/:
     get:
       operationId: vendor_products_retrieve
       description: |-
-        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/api/workspaces/{workspace_slug}/` instead; this one will be removed.
+        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/workspaces/{workspace_slug}/` instead; this one will be removed.
 
-        For the old top-level routes (`/api/assets/` and the rest).
+        For the old top-level routes (`/assets/` and the rest).
 
         Read-only, and fixed to the open workspace. They stay because the Revit
         plugin and the sync scripts still call them; they can be removed once
@@ -1656,13 +1656,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/VendorProduct'
           description: ''
-  /api/vendors/:
+  /vendors/:
     get:
       operationId: vendors_list
       description: |-
-        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/api/workspaces/{workspace_slug}/` instead; this one will be removed.
+        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/workspaces/{workspace_slug}/` instead; this one will be removed.
 
-        For the old top-level routes (`/api/assets/` and the rest).
+        For the old top-level routes (`/assets/` and the rest).
 
         Read-only, and fixed to the open workspace. They stay because the Revit
         plugin and the sync scripts still call them; they can be removed once
@@ -1711,13 +1711,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedVendorList'
           description: ''
-  /api/vendors/{id}/:
+  /vendors/{id}/:
     get:
       operationId: vendors_retrieve
       description: |-
-        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/api/workspaces/{workspace_slug}/` instead; this one will be removed.
+        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/workspaces/{workspace_slug}/` instead; this one will be removed.
 
-        For the old top-level routes (`/api/assets/` and the rest).
+        For the old top-level routes (`/assets/` and the rest).
 
         Read-only, and fixed to the open workspace. They stay because the Revit
         plugin and the sync scripts still call them; they can be removed once
@@ -1748,7 +1748,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Vendor'
           description: ''
-  /api/version/:
+  /version/:
     get:
       operationId: version_retrieve
       description: Clients compare `version` with the oldest one they support, and
@@ -1764,7 +1764,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Version'
           description: ''
-  /api/workspaces/:
+  /workspaces/:
     get:
       operationId: workspaces_list
       description: |-
@@ -1826,7 +1826,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Workspace'
           description: ''
-  /api/workspaces/{slug}/:
+  /workspaces/{slug}/:
     get:
       operationId: workspaces_retrieve
       description: |-
@@ -1886,11 +1886,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/Workspace'
           description: ''
-  /api/workspaces/{workspace_slug}/assets/:
+  /workspaces/{workspace_slug}/assets/:
     get:
       operationId: workspaces_assets_list
       description: |-
-        For viewsets served under `/api/workspaces/{workspace_slug}/`.
+        For viewsets served under `/workspaces/{workspace_slug}/`.
 
         IsWorkspaceMember sets `self.workspace` and `self.membership` from the URL
         and the caller, and answers 404 for a workspace they are not in.
@@ -1995,7 +1995,7 @@ paths:
     post:
       operationId: workspaces_assets_create
       description: |-
-        For viewsets served under `/api/workspaces/{workspace_slug}/`.
+        For viewsets served under `/workspaces/{workspace_slug}/`.
 
         IsWorkspaceMember sets `self.workspace` and `self.membership` from the URL
         and the caller, and answers 404 for a workspace they are not in.
@@ -2033,11 +2033,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/Asset'
           description: ''
-  /api/workspaces/{workspace_slug}/assets/{id}/:
+  /workspaces/{workspace_slug}/assets/{id}/:
     get:
       operationId: workspaces_assets_retrieve
       description: |-
-        For viewsets served under `/api/workspaces/{workspace_slug}/`.
+        For viewsets served under `/workspaces/{workspace_slug}/`.
 
         IsWorkspaceMember sets `self.workspace` and `self.membership` from the URL
         and the caller, and answers 404 for a workspace they are not in.
@@ -2072,7 +2072,7 @@ paths:
     put:
       operationId: workspaces_assets_update
       description: |-
-        For viewsets served under `/api/workspaces/{workspace_slug}/`.
+        For viewsets served under `/workspaces/{workspace_slug}/`.
 
         IsWorkspaceMember sets `self.workspace` and `self.membership` from the URL
         and the caller, and answers 404 for a workspace they are not in.
@@ -2119,7 +2119,7 @@ paths:
     patch:
       operationId: workspaces_assets_partial_update
       description: |-
-        For viewsets served under `/api/workspaces/{workspace_slug}/`.
+        For viewsets served under `/workspaces/{workspace_slug}/`.
 
         IsWorkspaceMember sets `self.workspace` and `self.membership` from the URL
         and the caller, and answers 404 for a workspace they are not in.
@@ -2165,7 +2165,7 @@ paths:
     delete:
       operationId: workspaces_assets_destroy
       description: |-
-        For viewsets served under `/api/workspaces/{workspace_slug}/`.
+        For viewsets served under `/workspaces/{workspace_slug}/`.
 
         IsWorkspaceMember sets `self.workspace` and `self.membership` from the URL
         and the caller, and answers 404 for a workspace they are not in.
@@ -2193,7 +2193,7 @@ paths:
       responses:
         '204':
           description: No response body
-  /api/workspaces/{workspace_slug}/assets/{id}/summary/:
+  /workspaces/{workspace_slug}/assets/{id}/summary/:
     get:
       operationId: workspaces_assets_summary_retrieve
       description: |-
@@ -2238,13 +2238,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/AssetSummary'
           description: ''
-  /api/workspaces/{workspace_slug}/assets/all_categories/:
+  /workspaces/{workspace_slug}/assets/all_categories/:
     get:
       operationId: workspaces_assets_all_categories_list
       description: |-
         Custom action to return a non-paginated, complete list of unique
         asset categories for filter dropdowns in the frontend.
-        Endpoint: /api/assets/all_categories/
+        Endpoint: /assets/all_categories/
       summary: List every asset category, unpaginated
       parameters:
       - in: query
@@ -2332,12 +2332,12 @@ paths:
                 items:
                   $ref: '#/components/schemas/CategoryList'
           description: ''
-  /api/workspaces/{workspace_slug}/assets/all_manufacturers/:
+  /workspaces/{workspace_slug}/assets/all_manufacturers/:
     get:
       operationId: workspaces_assets_all_manufacturers_list
       description: |-
         Returns a non-paginated list of all manufacturers for filter dropdowns.
-        Endpoint: /api/assets/all_manufacturers/
+        Endpoint: /assets/all_manufacturers/
       summary: List every manufacturer, unpaginated
       parameters:
       - in: query
@@ -2425,13 +2425,13 @@ paths:
                 items:
                   $ref: '#/components/schemas/Manufacturer'
           description: ''
-  /api/workspaces/{workspace_slug}/attribute-choices/:
+  /workspaces/{workspace_slug}/attribute-choices/:
     get:
       operationId: workspaces_attribute_choices_list
       description: |-
         Full CRUD endpoint for picklist choices belonging to a 'choice'-type AssetAttribute.
-        Supports filtering by attribute id: /api/attribute-choices/?attribute=<id>
-        Supports filtering by attribute name: /api/attribute-choices/?attribute__name=<name>
+        Supports filtering by attribute id: /attribute-choices/?attribute=<id>
+        Supports filtering by attribute name: /attribute-choices/?attribute__name=<name>
       parameters:
       - in: query
         name: attribute
@@ -2486,8 +2486,8 @@ paths:
       operationId: workspaces_attribute_choices_create
       description: |-
         Full CRUD endpoint for picklist choices belonging to a 'choice'-type AssetAttribute.
-        Supports filtering by attribute id: /api/attribute-choices/?attribute=<id>
-        Supports filtering by attribute name: /api/attribute-choices/?attribute__name=<name>
+        Supports filtering by attribute id: /attribute-choices/?attribute=<id>
+        Supports filtering by attribute name: /attribute-choices/?attribute__name=<name>
       parameters:
       - in: path
         name: workspace_slug
@@ -2520,13 +2520,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/AssetAttributeChoice'
           description: ''
-  /api/workspaces/{workspace_slug}/attribute-choices/{id}/:
+  /workspaces/{workspace_slug}/attribute-choices/{id}/:
     get:
       operationId: workspaces_attribute_choices_retrieve
       description: |-
         Full CRUD endpoint for picklist choices belonging to a 'choice'-type AssetAttribute.
-        Supports filtering by attribute id: /api/attribute-choices/?attribute=<id>
-        Supports filtering by attribute name: /api/attribute-choices/?attribute__name=<name>
+        Supports filtering by attribute id: /attribute-choices/?attribute=<id>
+        Supports filtering by attribute name: /attribute-choices/?attribute__name=<name>
       parameters:
       - in: path
         name: id
@@ -2557,8 +2557,8 @@ paths:
       operationId: workspaces_attribute_choices_update
       description: |-
         Full CRUD endpoint for picklist choices belonging to a 'choice'-type AssetAttribute.
-        Supports filtering by attribute id: /api/attribute-choices/?attribute=<id>
-        Supports filtering by attribute name: /api/attribute-choices/?attribute__name=<name>
+        Supports filtering by attribute id: /attribute-choices/?attribute=<id>
+        Supports filtering by attribute name: /attribute-choices/?attribute__name=<name>
       parameters:
       - in: path
         name: id
@@ -2601,8 +2601,8 @@ paths:
       operationId: workspaces_attribute_choices_partial_update
       description: |-
         Full CRUD endpoint for picklist choices belonging to a 'choice'-type AssetAttribute.
-        Supports filtering by attribute id: /api/attribute-choices/?attribute=<id>
-        Supports filtering by attribute name: /api/attribute-choices/?attribute__name=<name>
+        Supports filtering by attribute id: /attribute-choices/?attribute=<id>
+        Supports filtering by attribute name: /attribute-choices/?attribute__name=<name>
       parameters:
       - in: path
         name: id
@@ -2644,8 +2644,8 @@ paths:
       operationId: workspaces_attribute_choices_destroy
       description: |-
         Full CRUD endpoint for picklist choices belonging to a 'choice'-type AssetAttribute.
-        Supports filtering by attribute id: /api/attribute-choices/?attribute=<id>
-        Supports filtering by attribute name: /api/attribute-choices/?attribute__name=<name>
+        Supports filtering by attribute id: /attribute-choices/?attribute=<id>
+        Supports filtering by attribute name: /attribute-choices/?attribute__name=<name>
       parameters:
       - in: path
         name: id
@@ -2668,12 +2668,12 @@ paths:
       responses:
         '204':
           description: No response body
-  /api/workspaces/{workspace_slug}/attributes/:
+  /workspaces/{workspace_slug}/attributes/:
     get:
       operationId: workspaces_attributes_list
       description: |-
         Full CRUD endpoint for asset custom attribute definitions.
-        Choices are nested inline for read. Manage choices via /api/attribute-choices/.
+        Choices are nested inline for read. Manage choices via /attribute-choices/.
       parameters:
       - name: ordering
         required: false
@@ -2722,7 +2722,7 @@ paths:
       operationId: workspaces_attributes_create
       description: |-
         Full CRUD endpoint for asset custom attribute definitions.
-        Choices are nested inline for read. Manage choices via /api/attribute-choices/.
+        Choices are nested inline for read. Manage choices via /attribute-choices/.
       parameters:
       - in: path
         name: workspace_slug
@@ -2755,12 +2755,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/AssetAttribute'
           description: ''
-  /api/workspaces/{workspace_slug}/attributes/{id}/:
+  /workspaces/{workspace_slug}/attributes/{id}/:
     get:
       operationId: workspaces_attributes_retrieve
       description: |-
         Full CRUD endpoint for asset custom attribute definitions.
-        Choices are nested inline for read. Manage choices via /api/attribute-choices/.
+        Choices are nested inline for read. Manage choices via /attribute-choices/.
       parameters:
       - in: path
         name: id
@@ -2791,7 +2791,7 @@ paths:
       operationId: workspaces_attributes_update
       description: |-
         Full CRUD endpoint for asset custom attribute definitions.
-        Choices are nested inline for read. Manage choices via /api/attribute-choices/.
+        Choices are nested inline for read. Manage choices via /attribute-choices/.
       parameters:
       - in: path
         name: id
@@ -2834,7 +2834,7 @@ paths:
       operationId: workspaces_attributes_partial_update
       description: |-
         Full CRUD endpoint for asset custom attribute definitions.
-        Choices are nested inline for read. Manage choices via /api/attribute-choices/.
+        Choices are nested inline for read. Manage choices via /attribute-choices/.
       parameters:
       - in: path
         name: id
@@ -2876,7 +2876,7 @@ paths:
       operationId: workspaces_attributes_destroy
       description: |-
         Full CRUD endpoint for asset custom attribute definitions.
-        Choices are nested inline for read. Manage choices via /api/attribute-choices/.
+        Choices are nested inline for read. Manage choices via /attribute-choices/.
       parameters:
       - in: path
         name: id
@@ -2899,11 +2899,11 @@ paths:
       responses:
         '204':
           description: No response body
-  /api/workspaces/{workspace_slug}/categories/:
+  /workspaces/{workspace_slug}/categories/:
     get:
       operationId: workspaces_categories_list
       description: |-
-        For viewsets served under `/api/workspaces/{workspace_slug}/`.
+        For viewsets served under `/workspaces/{workspace_slug}/`.
 
         IsWorkspaceMember sets `self.workspace` and `self.membership` from the URL
         and the caller, and answers 404 for a workspace they are not in.
@@ -2944,7 +2944,7 @@ paths:
     post:
       operationId: workspaces_categories_create
       description: |-
-        For viewsets served under `/api/workspaces/{workspace_slug}/`.
+        For viewsets served under `/workspaces/{workspace_slug}/`.
 
         IsWorkspaceMember sets `self.workspace` and `self.membership` from the URL
         and the caller, and answers 404 for a workspace they are not in.
@@ -2982,11 +2982,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/AssetCategory'
           description: ''
-  /api/workspaces/{workspace_slug}/categories/{id}/:
+  /workspaces/{workspace_slug}/categories/{id}/:
     get:
       operationId: workspaces_categories_retrieve
       description: |-
-        For viewsets served under `/api/workspaces/{workspace_slug}/`.
+        For viewsets served under `/workspaces/{workspace_slug}/`.
 
         IsWorkspaceMember sets `self.workspace` and `self.membership` from the URL
         and the caller, and answers 404 for a workspace they are not in.
@@ -3021,7 +3021,7 @@ paths:
     put:
       operationId: workspaces_categories_update
       description: |-
-        For viewsets served under `/api/workspaces/{workspace_slug}/`.
+        For viewsets served under `/workspaces/{workspace_slug}/`.
 
         IsWorkspaceMember sets `self.workspace` and `self.membership` from the URL
         and the caller, and answers 404 for a workspace they are not in.
@@ -3068,7 +3068,7 @@ paths:
     patch:
       operationId: workspaces_categories_partial_update
       description: |-
-        For viewsets served under `/api/workspaces/{workspace_slug}/`.
+        For viewsets served under `/workspaces/{workspace_slug}/`.
 
         IsWorkspaceMember sets `self.workspace` and `self.membership` from the URL
         and the caller, and answers 404 for a workspace they are not in.
@@ -3114,7 +3114,7 @@ paths:
     delete:
       operationId: workspaces_categories_destroy
       description: |-
-        For viewsets served under `/api/workspaces/{workspace_slug}/`.
+        For viewsets served under `/workspaces/{workspace_slug}/`.
 
         IsWorkspaceMember sets `self.workspace` and `self.membership` from the URL
         and the caller, and answers 404 for a workspace they are not in.
@@ -3142,11 +3142,11 @@ paths:
       responses:
         '204':
           description: No response body
-  /api/workspaces/{workspace_slug}/files/:
+  /workspaces/{workspace_slug}/files/:
     get:
       operationId: workspaces_files_list
       description: |-
-        For viewsets served under `/api/workspaces/{workspace_slug}/`.
+        For viewsets served under `/workspaces/{workspace_slug}/`.
 
         IsWorkspaceMember sets `self.workspace` and `self.membership` from the URL
         and the caller, and answers 404 for a workspace they are not in.
@@ -3187,7 +3187,7 @@ paths:
     post:
       operationId: workspaces_files_create
       description: |-
-        For viewsets served under `/api/workspaces/{workspace_slug}/`.
+        For viewsets served under `/workspaces/{workspace_slug}/`.
 
         IsWorkspaceMember sets `self.workspace` and `self.membership` from the URL
         and the caller, and answers 404 for a workspace they are not in.
@@ -3225,11 +3225,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/AssetFile'
           description: ''
-  /api/workspaces/{workspace_slug}/files/{id}/:
+  /workspaces/{workspace_slug}/files/{id}/:
     get:
       operationId: workspaces_files_retrieve
       description: |-
-        For viewsets served under `/api/workspaces/{workspace_slug}/`.
+        For viewsets served under `/workspaces/{workspace_slug}/`.
 
         IsWorkspaceMember sets `self.workspace` and `self.membership` from the URL
         and the caller, and answers 404 for a workspace they are not in.
@@ -3264,7 +3264,7 @@ paths:
     put:
       operationId: workspaces_files_update
       description: |-
-        For viewsets served under `/api/workspaces/{workspace_slug}/`.
+        For viewsets served under `/workspaces/{workspace_slug}/`.
 
         IsWorkspaceMember sets `self.workspace` and `self.membership` from the URL
         and the caller, and answers 404 for a workspace they are not in.
@@ -3311,7 +3311,7 @@ paths:
     patch:
       operationId: workspaces_files_partial_update
       description: |-
-        For viewsets served under `/api/workspaces/{workspace_slug}/`.
+        For viewsets served under `/workspaces/{workspace_slug}/`.
 
         IsWorkspaceMember sets `self.workspace` and `self.membership` from the URL
         and the caller, and answers 404 for a workspace they are not in.
@@ -3357,7 +3357,7 @@ paths:
     delete:
       operationId: workspaces_files_destroy
       description: |-
-        For viewsets served under `/api/workspaces/{workspace_slug}/`.
+        For viewsets served under `/workspaces/{workspace_slug}/`.
 
         IsWorkspaceMember sets `self.workspace` and `self.membership` from the URL
         and the caller, and answers 404 for a workspace they are not in.
@@ -3385,7 +3385,7 @@ paths:
       responses:
         '204':
           description: No response body
-  /api/workspaces/{workspace_slug}/instances/:
+  /workspaces/{workspace_slug}/instances/:
     get:
       operationId: workspaces_instances_list
       description: |-
@@ -3478,7 +3478,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/AssetInstance'
           description: ''
-  /api/workspaces/{workspace_slug}/instances/{id}/:
+  /workspaces/{workspace_slug}/instances/{id}/:
     get:
       operationId: workspaces_instances_retrieve
       description: |-
@@ -3630,7 +3630,7 @@ paths:
       responses:
         '204':
           description: No response body
-  /api/workspaces/{workspace_slug}/manufacturers/:
+  /workspaces/{workspace_slug}/manufacturers/:
     get:
       operationId: workspaces_manufacturers_list
       description: |-
@@ -3729,7 +3729,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Manufacturer'
           description: ''
-  /api/workspaces/{workspace_slug}/manufacturers/{id}/:
+  /workspaces/{workspace_slug}/manufacturers/{id}/:
     get:
       operationId: workspaces_manufacturers_retrieve
       description: |-
@@ -3873,7 +3873,7 @@ paths:
       responses:
         '204':
           description: No response body
-  /api/workspaces/{workspace_slug}/members/:
+  /workspaces/{workspace_slug}/members/:
     get:
       operationId: workspaces_members_list
       description: |-
@@ -3952,7 +3952,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Membership'
           description: ''
-  /api/workspaces/{workspace_slug}/members/{id}/:
+  /workspaces/{workspace_slug}/members/{id}/:
     get:
       operationId: workspaces_members_retrieve
       description: |-
@@ -4061,7 +4061,7 @@ paths:
       responses:
         '204':
           description: No response body
-  /api/workspaces/{workspace_slug}/projects/:
+  /workspaces/{workspace_slug}/projects/:
     get:
       operationId: workspaces_projects_list
       description: |-
@@ -4170,7 +4170,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Project'
           description: ''
-  /api/workspaces/{workspace_slug}/projects/{id}/:
+  /workspaces/{workspace_slug}/projects/{id}/:
     get:
       operationId: workspaces_projects_retrieve
       description: |-
@@ -4322,7 +4322,7 @@ paths:
       responses:
         '204':
           description: No response body
-  /api/workspaces/{workspace_slug}/projects/{id}/instantiate/:
+  /workspaces/{workspace_slug}/projects/{id}/instantiate/:
     post:
       operationId: workspaces_projects_instantiate_create
       description: |-
@@ -4374,7 +4374,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/InstantiateResponse'
           description: ''
-  /api/workspaces/{workspace_slug}/prototype-items/:
+  /workspaces/{workspace_slug}/prototype-items/:
     get:
       operationId: workspaces_prototype_items_list
       description: |-
@@ -4469,7 +4469,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PrototypeItem'
           description: ''
-  /api/workspaces/{workspace_slug}/prototype-items/{id}/:
+  /workspaces/{workspace_slug}/prototype-items/{id}/:
     get:
       operationId: workspaces_prototype_items_retrieve
       description: |-
@@ -4625,7 +4625,7 @@ paths:
       responses:
         '204':
           description: No response body
-  /api/workspaces/{workspace_slug}/prototypes/:
+  /workspaces/{workspace_slug}/prototypes/:
     get:
       operationId: workspaces_prototypes_list
       description: |-
@@ -4736,7 +4736,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Prototype'
           description: ''
-  /api/workspaces/{workspace_slug}/prototypes/{id}/:
+  /workspaces/{workspace_slug}/prototypes/{id}/:
     get:
       operationId: workspaces_prototypes_retrieve
       description: |-
@@ -4896,7 +4896,7 @@ paths:
       responses:
         '204':
           description: No response body
-  /api/workspaces/{workspace_slug}/sites/:
+  /workspaces/{workspace_slug}/sites/:
     get:
       operationId: workspaces_sites_list
       description: ViewSet for managing Sites.
@@ -4979,7 +4979,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Site'
           description: ''
-  /api/workspaces/{workspace_slug}/sites/{id}/:
+  /workspaces/{workspace_slug}/sites/{id}/:
     get:
       operationId: workspaces_sites_retrieve
       description: ViewSet for managing Sites.
@@ -5115,7 +5115,7 @@ paths:
       responses:
         '204':
           description: No response body
-  /api/workspaces/{workspace_slug}/snapshots/:
+  /workspaces/{workspace_slug}/snapshots/:
     get:
       operationId: workspaces_snapshots_list
       description: |-
@@ -5206,7 +5206,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Snapshot'
           description: ''
-  /api/workspaces/{workspace_slug}/snapshots/{id}/:
+  /workspaces/{workspace_slug}/snapshots/{id}/:
     get:
       operationId: workspaces_snapshots_retrieve
       description: |-
@@ -5354,7 +5354,7 @@ paths:
       responses:
         '204':
           description: No response body
-  /api/workspaces/{workspace_slug}/snapshots/{id}/drift/:
+  /workspaces/{workspace_slug}/snapshots/{id}/drift/:
     get:
       operationId: workspaces_snapshots_drift_retrieve
       description: |-
@@ -5400,11 +5400,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/SnapshotDrift'
           description: ''
-  /api/workspaces/{workspace_slug}/vendor-products/:
+  /workspaces/{workspace_slug}/vendor-products/:
     get:
       operationId: workspaces_vendor_products_list
       description: |-
-        For viewsets served under `/api/workspaces/{workspace_slug}/`.
+        For viewsets served under `/workspaces/{workspace_slug}/`.
 
         IsWorkspaceMember sets `self.workspace` and `self.membership` from the URL
         and the caller, and answers 404 for a workspace they are not in.
@@ -5465,7 +5465,7 @@ paths:
     post:
       operationId: workspaces_vendor_products_create
       description: |-
-        For viewsets served under `/api/workspaces/{workspace_slug}/`.
+        For viewsets served under `/workspaces/{workspace_slug}/`.
 
         IsWorkspaceMember sets `self.workspace` and `self.membership` from the URL
         and the caller, and answers 404 for a workspace they are not in.
@@ -5503,11 +5503,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/VendorProduct'
           description: ''
-  /api/workspaces/{workspace_slug}/vendor-products/{id}/:
+  /workspaces/{workspace_slug}/vendor-products/{id}/:
     get:
       operationId: workspaces_vendor_products_retrieve
       description: |-
-        For viewsets served under `/api/workspaces/{workspace_slug}/`.
+        For viewsets served under `/workspaces/{workspace_slug}/`.
 
         IsWorkspaceMember sets `self.workspace` and `self.membership` from the URL
         and the caller, and answers 404 for a workspace they are not in.
@@ -5542,7 +5542,7 @@ paths:
     put:
       operationId: workspaces_vendor_products_update
       description: |-
-        For viewsets served under `/api/workspaces/{workspace_slug}/`.
+        For viewsets served under `/workspaces/{workspace_slug}/`.
 
         IsWorkspaceMember sets `self.workspace` and `self.membership` from the URL
         and the caller, and answers 404 for a workspace they are not in.
@@ -5589,7 +5589,7 @@ paths:
     patch:
       operationId: workspaces_vendor_products_partial_update
       description: |-
-        For viewsets served under `/api/workspaces/{workspace_slug}/`.
+        For viewsets served under `/workspaces/{workspace_slug}/`.
 
         IsWorkspaceMember sets `self.workspace` and `self.membership` from the URL
         and the caller, and answers 404 for a workspace they are not in.
@@ -5635,7 +5635,7 @@ paths:
     delete:
       operationId: workspaces_vendor_products_destroy
       description: |-
-        For viewsets served under `/api/workspaces/{workspace_slug}/`.
+        For viewsets served under `/workspaces/{workspace_slug}/`.
 
         IsWorkspaceMember sets `self.workspace` and `self.membership` from the URL
         and the caller, and answers 404 for a workspace they are not in.
@@ -5663,11 +5663,11 @@ paths:
       responses:
         '204':
           description: No response body
-  /api/workspaces/{workspace_slug}/vendors/:
+  /workspaces/{workspace_slug}/vendors/:
     get:
       operationId: workspaces_vendors_list
       description: |-
-        For viewsets served under `/api/workspaces/{workspace_slug}/`.
+        For viewsets served under `/workspaces/{workspace_slug}/`.
 
         IsWorkspaceMember sets `self.workspace` and `self.membership` from the URL
         and the caller, and answers 404 for a workspace they are not in.
@@ -5720,7 +5720,7 @@ paths:
     post:
       operationId: workspaces_vendors_create
       description: |-
-        For viewsets served under `/api/workspaces/{workspace_slug}/`.
+        For viewsets served under `/workspaces/{workspace_slug}/`.
 
         IsWorkspaceMember sets `self.workspace` and `self.membership` from the URL
         and the caller, and answers 404 for a workspace they are not in.
@@ -5758,11 +5758,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/Vendor'
           description: ''
-  /api/workspaces/{workspace_slug}/vendors/{id}/:
+  /workspaces/{workspace_slug}/vendors/{id}/:
     get:
       operationId: workspaces_vendors_retrieve
       description: |-
-        For viewsets served under `/api/workspaces/{workspace_slug}/`.
+        For viewsets served under `/workspaces/{workspace_slug}/`.
 
         IsWorkspaceMember sets `self.workspace` and `self.membership` from the URL
         and the caller, and answers 404 for a workspace they are not in.
@@ -5797,7 +5797,7 @@ paths:
     put:
       operationId: workspaces_vendors_update
       description: |-
-        For viewsets served under `/api/workspaces/{workspace_slug}/`.
+        For viewsets served under `/workspaces/{workspace_slug}/`.
 
         IsWorkspaceMember sets `self.workspace` and `self.membership` from the URL
         and the caller, and answers 404 for a workspace they are not in.
@@ -5844,7 +5844,7 @@ paths:
     patch:
       operationId: workspaces_vendors_partial_update
       description: |-
-        For viewsets served under `/api/workspaces/{workspace_slug}/`.
+        For viewsets served under `/workspaces/{workspace_slug}/`.
 
         IsWorkspaceMember sets `self.workspace` and `self.membership` from the URL
         and the caller, and answers 404 for a workspace they are not in.
@@ -5890,7 +5890,7 @@ paths:
     delete:
       operationId: workspaces_vendors_destroy
       description: |-
-        For viewsets served under `/api/workspaces/{workspace_slug}/`.
+        For viewsets served under `/workspaces/{workspace_slug}/`.
 
         IsWorkspaceMember sets `self.workspace` and `self.membership` from the URL
         and the caller, and answers 404 for a workspace they are not in.
@@ -6617,7 +6617,7 @@ components:
     AuthTokenResponse:
       type: object
       description: |-
-        The body returned by POST /api/login/.
+        The body returned by POST /login/.
 
         Declared so the response is described in the OpenAPI schema. The view
         builds the dict by hand; keep this in step with it.
@@ -6801,7 +6801,7 @@ components:
       - units_expected
     InstantiateRequestRequest:
       type: object
-      description: Body for POST /api/projects/{id}/instantiate/.
+      description: Body for POST /projects/{id}/instantiate/.
       properties:
         prototype:
           type: integer

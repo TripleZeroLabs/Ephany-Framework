@@ -9,7 +9,7 @@ User = get_user_model()
 
 class AuthTokenResponseSerializer(serializers.Serializer):
     """
-    The body returned by POST /api/login/.
+    The body returned by POST /login/.
 
     Declared so the response is described in the OpenAPI schema. The view
     builds the dict by hand; keep this in step with it.

@@ -7,7 +7,7 @@ Usage:
     python assets_get.py --search stainless  # description contains "stainless"
     python assets_get.py --limit 10          # stop after 10
 
-The point of this one is pagination. /api/assets/ returns a page at a time
+The point of this one is pagination. /assets/ returns a page at a time
 wrapped in a {count, next, previous, results} envelope, so a naive
 `for asset in response.json()` iterates those four keys instead of your data.
 config.get_all() follows `next` and returns the rows.
@@ -27,7 +27,7 @@ def main():
     args = parser.parse_args()
 
     # Any Django field lookup works as a query parameter. See the filters on
-    # AssetViewSet, or /api/docs/ for the full list.
+    # AssetViewSet, or /docs/ for the full list.
     params = {"description__icontains": args.search} if args.search else None
 
     try:
