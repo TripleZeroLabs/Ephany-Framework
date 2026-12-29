@@ -256,7 +256,7 @@ curl http://127.0.0.1:8000/version/
 ```
 
 ```json
-{"version": "0.4.0", "commit": "2d1a35d"}
+{"version": "0.5.0", "commit": "2d1a35d"}
 ```
 
 No credentials are needed. Releases are tagged `v<version>` on GitHub; a change
@@ -369,6 +369,15 @@ These need a signed-in user: a token or a session, not an API key.
 Assets, projects and everything else belong to exactly one workspace. Nothing
 is shared between workspaces: each has its own manufacturers, categories,
 attributes and vendors, and a name or ID only has to be unique within it.
+An asset's `type_id` and a manufacturer's `code` (its ID, required, up to 4
+characters) are compared ignoring case: `RK-4200` and `rk-4200` clash.
+`GET /workspaces/{slug}/manufacturers/suggest_code/?name=Aurora` returns an
+unused `code` for a new manufacturer.
+
+Changing a `code` leaves Type IDs alone unless the same request sets
+`update_type_ids`, which also changes it at the start of that manufacturer's
+Type IDs. `GET /workspaces/{slug}/manufacturers/{id}/type_id_changes/?new_code=NEW`
+lists what that would change.
 
 All content is served under the workspace:
 

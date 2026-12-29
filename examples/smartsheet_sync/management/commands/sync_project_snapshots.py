@@ -94,7 +94,7 @@ from examples.smartsheet_sync import client
 JPS_PREFIX = "JPS-"
 
 # Column titles expected in each per-snapshot sheet.
-COL_ASSET_ID = "Asset ID"      # matched against Asset.type_id in the catalog
+COL_ASSET_ID = "Asset ID"      # matched against Asset.type_id in the catalog, ignoring case
 COL_QUANTITY = "Quantity"      # expanded into N AssetInstance rows
 
 # Column titles in the separate lookup sheet.
@@ -441,7 +441,7 @@ class Command(BaseCommand):
                     continue
 
                 try:
-                    asset = Asset.objects.get(workspace=workspace, type_id=asset_id)
+                    asset = Asset.objects.get(workspace=workspace, type_id__iexact=asset_id)
                 except Asset.DoesNotExist:
                     self.stdout.write(
                         self.style.WARNING(

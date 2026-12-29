@@ -29,6 +29,7 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 
 from access.commands import add_workspace_argument, workspace_from_options
+from assets.codes import suggest_code
 from assets.models import (
     Asset,
     AssetAttribute,
@@ -134,9 +135,13 @@ class Command(BaseCommand):
 
     def _manufacturers(self):
         result = {}
-        for name, url in MANUFACTURERS:
-            result[name], _ = Manufacturer.objects.get_or_create(
-                workspace=self.workspace, name=name, defaults={"url": url}
+        for name, code, url in MANUFACTURERS:
+            existing = Manufacturer.objects.filter(workspace=self.workspace)
+            result[name] = existing.filter(name=name).first() or Manufacturer.objects.create(
+                workspace=self.workspace, name=name, url=url,
+                # The usual ID, unless one of your own manufacturers has it.
+                code=code if not existing.filter(code__iexact=code).exists()
+                else suggest_code(name, existing.values_list("code", flat=True)),
             )
         return result
 
@@ -161,8 +166,9 @@ class Command(BaseCommand):
         result = {}
         for type_id, name, category, manufacturer, model, description, fields in ASSETS:
             result[type_id], _ = Asset.objects.get_or_create(
-                workspace=self.workspace, type_id=type_id,
+                workspace=self.workspace, type_id__iexact=type_id,
                 defaults={
+                    "type_id": type_id,
                     "name": name,
                     "category": categories[category],
                     "manufacturer": manufacturers[manufacturer],

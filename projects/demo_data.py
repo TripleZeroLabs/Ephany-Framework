@@ -24,11 +24,11 @@ from django.db import transaction
 DEMO_TAG = "demo"
 
 MANUFACTURERS = [
-    ("Aurora Systems", "https://example.com/aurora"),
-    ("Northwind Fixtures", "https://example.com/northwind"),
-    ("Corvid Electric", "https://example.com/corvid"),
-    ("Basalt Furniture", "https://example.com/basalt"),
-    ("Halden Cooling", "https://example.com/halden"),
+    ("Aurora Systems", "AURO", "https://example.com/aurora"),
+    ("Northwind Fixtures", "NORT", "https://example.com/northwind"),
+    ("Corvid Electric", "CORV", "https://example.com/corvid"),
+    ("Basalt Furniture", "BASA", "https://example.com/basalt"),
+    ("Halden Cooling", "HALD", "https://example.com/halden"),
 ]
 
 CATEGORIES = [

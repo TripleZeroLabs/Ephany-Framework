@@ -1,7 +1,9 @@
 import json
 from typing import Any, Dict
+from django.db import transaction
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
+from .codes import type_id_changes
 from .models import (
     Manufacturer,
     Asset,
@@ -20,10 +22,64 @@ from access.scoping import in_workspace
 from ephany_framework.utils import UnitConverter
 
 
+class SuggestedCodeSerializer(serializers.Serializer):
+    code = serializers.CharField(max_length=4)
+
+
 class ManufacturerSerializer(WorkspaceScopedSerializer, serializers.ModelSerializer):
     class Meta:
         model = Manufacturer
-        fields = ['id', 'name', 'url', 'logo']
+        fields = ['id', 'code', 'name', 'url', 'logo', 'update_type_ids']
+
+    update_type_ids = serializers.BooleanField(
+        write_only=True,
+        required=False,
+        default=False,
+        help_text=(
+            "When `code` changes, also change it at the start of the Type IDs of this "
+            "manufacturer's assets. Type IDs that do not start with it are left alone. "
+            "If any new Type ID is taken, nothing is saved. Ignored on create."
+        ),
+    )
+
+    def create(self, validated_data):
+        validated_data.pop('update_type_ids', None)
+        return super().create(validated_data)
+
+    def update(self, instance, validated_data):
+        update_type_ids = validated_data.pop('update_type_ids', False)
+        new_code = validated_data.get('code', instance.code)
+        if not update_type_ids or new_code == instance.code:
+            return super().update(instance, validated_data)
+
+        with transaction.atomic():
+            changes, _ = type_id_changes(instance, new_code)
+            conflicts = [change['new_type_id'] for change in changes if change['conflict']]
+            if conflicts:
+                shown = ', '.join(conflicts[:5]) + (', ...' if len(conflicts) > 5 else '')
+                raise serializers.ValidationError({
+                    'update_type_ids': f"Nothing was saved. These Type IDs are taken or too long: {shown}"
+                })
+            instance = super().update(instance, validated_data)
+            for change in changes:
+                change['asset'].type_id = change['new_type_id']
+            Asset.objects.bulk_update([change['asset'] for change in changes], ['type_id'], batch_size=500)
+        return instance
+
+
+class TypeIdChangeSerializer(serializers.Serializer):
+    asset_id = serializers.IntegerField(source='asset.id')
+    name = serializers.CharField(source='asset.name')
+    type_id = serializers.CharField(source='asset.type_id')
+    new_type_id = serializers.CharField()
+    conflict = serializers.BooleanField(help_text="The new Type ID is too long, or another asset has it.")
+
+
+class TypeIdChangesSerializer(serializers.Serializer):
+    changes = TypeIdChangeSerializer(many=True)
+    unchanged_count = serializers.IntegerField(
+        help_text="Assets of this manufacturer whose Type ID would stay as it is."
+    )
 
 
 class AssetCategorySerializer(WorkspaceScopedSerializer, serializers.ModelSerializer):

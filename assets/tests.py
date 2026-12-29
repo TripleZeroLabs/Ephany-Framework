@@ -40,7 +40,7 @@ class PaginationStabilityTests(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        manufacturer = Manufacturer.objects.create(workspace=open_workspace(), name="Acme")
+        manufacturer = Manufacturer.objects.create(workspace=open_workspace(), name="Acme", code="ACME")
         category = AssetCategory.objects.create(workspace=open_workspace(), name="Shelving")
         # Every asset shares a name, so `?ordering=name` is one giant tie and
         # only the tiebreaker decides the order.
@@ -145,7 +145,7 @@ class StableOrderingFilterTests(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        cls.manufacturer = Manufacturer.objects.create(workspace=open_workspace(), name="Acme")
+        cls.manufacturer = Manufacturer.objects.create(workspace=open_workspace(), name="Acme", code="ACME")
         cls.vendor = Vendor.objects.create(workspace=open_workspace(), name="Supplier")
 
     @staticmethod

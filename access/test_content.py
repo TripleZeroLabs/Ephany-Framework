@@ -21,6 +21,7 @@ from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.core.management.base import CommandError
+from django.db import IntegrityError, transaction
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient as DRFClient
 
@@ -50,7 +51,7 @@ MISSING = 999999
 
 def build_content(workspace):
     """One of everything, keyed by the route that serves it."""
-    maker = Manufacturer.objects.create(workspace=workspace, name="Aurora")
+    maker = Manufacturer.objects.create(workspace=workspace, name="Aurora", code="AURO")
     category = AssetCategory.objects.create(workspace=workspace, name="Racks")
     attribute = AssetAttribute.objects.create(
         workspace=workspace, name="finish", data_type="choice"
@@ -235,7 +236,7 @@ class IsolationTests(ContentTestCase):
 
     def test_unpaginated_lists_are_scoped(self):
         AssetCategory.objects.create(workspace=self.other, name="Only Theirs")
-        Manufacturer.objects.create(workspace=self.other, name="Only Theirs")
+        Manufacturer.objects.create(workspace=self.other, name="Only Theirs", code="ONLY")
         client = as_user(self.editor)
 
         categories = client.get(url(self.acme, "assets") + "all_categories/").json()
@@ -291,7 +292,7 @@ class RoleTests(ContentTestCase):
     def creation_payloads(self):
         mine = self.mine
         return {
-            "manufacturers": {"name": "Corvid"},
+            "manufacturers": {"name": "Corvid", "code": "CORV"},
             "categories": {"name": "Cooling"},
             "attributes": {"name": "voltage", "data_type": "int"},
             "attribute-choices": {"attribute": mine["attributes"].pk, "value": "White"},
@@ -600,7 +601,7 @@ class UniquenessTests(ContentTestCase):
     """Unique within a workspace; free to repeat across workspaces."""
 
     CASES = {
-        "manufacturers": {"name": "Aurora"},
+        "manufacturers": {"name": "Aurora", "code": "NEW"},
         "categories": {"name": "Racks"},
         "attributes": {"name": "finish", "data_type": "str"},
         "sites": {"site_id": "S-1"},
@@ -631,6 +632,166 @@ class UniquenessTests(ContentTestCase):
         )
         self.assertEqual(response.status_code, 400, response.content)
         self.assertIn("type_id", response.json())
+
+    def test_type_id_ignores_case(self):
+        client = as_user(self.editor)
+        payload = {
+            "type_id": "rk-1", "manufacturer_id": self.mine["manufacturers"].pk,
+            "model": "M", "name": "Duplicate",
+        }
+        response = client.post(url(self.acme, "assets"), payload, format="json")
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertIn("type_id", response.json())
+
+        # Changing only the case of an asset's own Type ID is not a clash.
+        response = client.patch(
+            url(self.acme, "assets", self.mine["assets"]), {"type_id": "rk-1"}, format="json"
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["type_id"], "rk-1")
+
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Asset.objects.create(
+                workspace=self.acme, type_id="Rk-1", manufacturer=self.mine["manufacturers"],
+                model="M", name="Duplicate",
+            )
+
+    def test_manufacturer_code(self):
+        client = as_user(self.editor)
+        makers = url(self.acme, "manufacturers")
+
+        response = client.post(makers, {"name": "Corvid", "code": "CORV"}, format="json")
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(response.json()["code"], "CORV")
+
+        # The same ID in another case is taken, on create and on update.
+        response = client.post(makers, {"name": "Corvus", "code": "corv"}, format="json")
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertIn("code", response.json())
+        aurora = url(self.acme, "manufacturers", self.mine["manufacturers"])
+        response = client.patch(aurora, {"code": "corv"}, format="json")
+        self.assertEqual(response.status_code, 400, response.content)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Manufacturer.objects.create(workspace=self.acme, name="Direct", code="Corv")
+
+        # Another workspace has its own.
+        Manufacturer.objects.create(workspace=self.other, name="Corvid", code="CORV")
+
+        response = client.patch(aurora, {"code": "ABCDE"}, format="json")
+        self.assertEqual(response.status_code, 400, response.content)
+
+    def test_a_manufacturer_needs_a_code(self):
+        client = as_user(self.editor)
+        makers = url(self.acme, "manufacturers")
+        for payload in ({"name": "One"}, {"name": "One", "code": ""}, {"name": "One", "code": None}):
+            with self.subTest(payload):
+                response = client.post(makers, payload, format="json")
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertIn("code", response.json())
+
+        response = client.patch(
+            url(self.acme, "manufacturers", self.mine["manufacturers"]), {"code": ""}, format="json"
+        )
+        self.assertEqual(response.status_code, 400, response.content)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Manufacturer.objects.create(workspace=self.acme, name="Direct")
+
+    def test_suggested_code_is_free_in_this_workspace(self):
+        client = as_user(self.editor)
+        suggest = url(self.acme, "manufacturers") + "suggest_code/"
+
+        # AURO is taken here, whatever its case.
+        Manufacturer.objects.filter(pk=self.mine["manufacturers"].pk).update(code="auro")
+        code = client.get(suggest, {"name": "Aurora"}).json()["code"]
+        self.assertNotEqual(code, "AURO")
+        response = client.post(
+            url(self.acme, "manufacturers"), {"name": "Aurora Two", "code": code}, format="json"
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+
+        # One used only in another workspace is free here, and says nothing about it.
+        Manufacturer.objects.create(workspace=self.other, name="Zephyr", code="ZEPH")
+        self.assertEqual(client.get(suggest, {"name": "Zephyr"}).json(), {"code": "ZEPH"})
+
+        self.assertEqual(client.get(suggest).status_code, 400)
+
+    def type_ids(self):
+        return sorted(self.mine["manufacturers"].assets.values_list("type_id", flat=True))
+
+    def prefixed_assets(self):
+        maker = self.mine["manufacturers"]
+        for type_id in ("AURO-1", "auro-2", "AUROX-3"):
+            Asset.objects.create(
+                workspace=self.acme, type_id=type_id, manufacturer=maker, model="M", name=type_id
+            )
+        return url(self.acme, "manufacturers", maker)
+
+    def test_changing_a_code_can_update_type_ids(self):
+        maker = self.prefixed_assets()
+        theirs = Asset.objects.create(
+            workspace=self.other, type_id="AURO-1", manufacturer=self.theirs["manufacturers"],
+            model="M", name="Theirs",
+        )
+        client = as_user(self.editor)
+        before = self.type_ids()
+
+        preview = client.get(maker + "type_id_changes/", {"new_code": "NEW"}).json()
+        self.assertEqual(
+            {(c["type_id"], c["new_type_id"], c["conflict"]) for c in preview["changes"]},
+            {("AURO-1", "NEW-1", False), ("auro-2", "NEW-2", False)},
+        )
+        self.assertEqual(preview["unchanged_count"], len(before) - 2)
+        self.assertEqual(self.type_ids(), before)
+
+        response = client.patch(maker, {"code": "NEW", "update_type_ids": True}, format="json")
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertNotIn("update_type_ids", response.json())
+        expected = {"AURO-1": "NEW-1", "auro-2": "NEW-2"}
+        self.assertEqual(self.type_ids(), sorted(expected.get(t, t) for t in before))
+        theirs.refresh_from_db()
+        self.assertEqual(theirs.type_id, "AURO-1")
+
+    def test_changing_a_code_leaves_type_ids_unless_asked(self):
+        maker = self.prefixed_assets()
+        before = self.type_ids()
+        response = as_user(self.editor).patch(maker, {"code": "NEW"}, format="json")
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(self.type_ids(), before)
+
+    def test_changing_only_the_case_of_a_code_updates_type_ids(self):
+        maker = self.prefixed_assets()
+        response = as_user(self.editor).patch(
+            maker, {"code": "auro", "update_type_ids": True}, format="json"
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertIn("auro-1", self.type_ids())
+
+    def test_a_taken_type_id_stops_the_whole_change(self):
+        maker = self.prefixed_assets()
+        Asset.objects.create(
+            workspace=self.acme, type_id="new-2", manufacturer=self.mine["manufacturers"],
+            model="M", name="In the way",
+        )
+        before = self.type_ids()
+        client = as_user(self.editor)
+        preview = client.get(maker + "type_id_changes/", {"new_code": "NEW"}).json()
+        self.assertEqual([c["new_type_id"] for c in preview["changes"] if c["conflict"]], ["NEW-2"])
+
+        response = client.patch(maker, {"code": "NEW", "update_type_ids": True}, format="json")
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertIn("NEW-2", response.json()["update_type_ids"])
+        self.mine["manufacturers"].refresh_from_db()
+        self.assertEqual(self.mine["manufacturers"].code, "AURO")
+        self.assertEqual(self.type_ids(), before)
+
+    def test_previewing_a_code_that_cannot_be_saved_is_a_400(self):
+        Manufacturer.objects.create(workspace=self.acme, name="Taken", code="TKN")
+        maker = url(self.acme, "manufacturers", self.mine["manufacturers"])
+        for code in ("", "tkn", "ABCDE"):
+            with self.subTest(code):
+                response = as_user(self.editor).get(maker + "type_id_changes/", {"new_code": code})
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertIn("code", response.json())
 
     def test_renaming_onto_an_existing_value_is_a_400(self):
         other = Site.objects.create(workspace=self.acme, site_id="S-2")
@@ -757,7 +918,7 @@ class APIKeyTests(ContentTestCase):
         client = with_key(self.bound.key)
         self.assertEqual(client.get(url(self.acme, "assets")).status_code, 200)
 
-        response = client.post(url(self.acme, "manufacturers"), {"name": "Corvid"}, format="json")
+        response = client.post(url(self.acme, "manufacturers"), {"name": "Corvid", "code": "CORV"}, format="json")
         self.assertEqual(response.status_code, 201, response.content)
         self.assertEqual(Manufacturer.objects.get(name="Corvid").workspace, self.acme)
 

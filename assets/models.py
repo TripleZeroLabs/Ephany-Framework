@@ -1,6 +1,7 @@
 import os
 import re
 from django.db import models
+from django.db.models.functions import Lower
 from django.core.exceptions import ValidationError
 
 from access.models import WorkspaceOwned
@@ -33,6 +34,12 @@ class Manufacturer(WorkspaceOwned):
     Represents the manufacturer of an asset.
     """
     name = models.CharField(max_length=255)
+    # Not called manufacturer_id: on an Asset that already means the foreign key.
+    code = models.CharField(
+        max_length=4,
+        verbose_name="ID",
+        help_text="A short ID, up to 4 characters. Unique within the workspace, ignoring case.",
+    )
     url = models.URLField(blank=True, verbose_name="Company Website")
     logo = models.ImageField(upload_to=manufacturer_logo_path, blank=True, null=True)
 
@@ -40,7 +47,16 @@ class Manufacturer(WorkspaceOwned):
         # Unique within a workspace, not across the system: two workspaces
         # can each have their own.
         constraints = [
-            models.UniqueConstraint(fields=["workspace", "name"], name="manufacturer_name_per_workspace")
+            models.UniqueConstraint(fields=["workspace", "name"], name="manufacturer_name_per_workspace"),
+            models.UniqueConstraint(
+                "workspace",
+                Lower("code"),
+                name="manufacturer_code_per_workspace",
+                violation_error_message="A manufacturer with this ID already exists.",
+            ),
+            # Type IDs are built from it. Saving through the ORM skips the
+            # "required" check that forms and serializers make.
+            models.CheckConstraint(condition=~models.Q(code=""), name="manufacturer_code_not_blank"),
         ]
         # Ends in a unique field so pagination cannot repeat or drop rows.
         ordering = ['name', 'id']
@@ -360,7 +376,13 @@ class Asset(WorkspaceOwned):
         # Unique within a workspace, not across the system: two workspaces
         # can each have their own.
         constraints = [
-            models.UniqueConstraint(fields=["workspace", "type_id"], name="asset_type_id_per_workspace")
+            # Ignoring case: "rk-4200" and "RK-4200" are the same type.
+            models.UniqueConstraint(
+                "workspace",
+                Lower("type_id"),
+                name="asset_type_id_per_workspace",
+                violation_error_message="An asset with this Type ID already exists.",
+            )
         ]
         # Ends in a unique field so pagination cannot repeat or drop rows.
         ordering = ['name', 'type_id', 'id']

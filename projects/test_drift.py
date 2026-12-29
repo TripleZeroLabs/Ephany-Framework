@@ -43,7 +43,7 @@ def log_in_an_editor(client):
 class SnapshotDriftTests(TestCase):
     @classmethod
     def setUpTestData(cls):
-        manufacturer = Manufacturer.objects.create(workspace=open_workspace(), name="Acme")
+        manufacturer = Manufacturer.objects.create(workspace=open_workspace(), name="Acme", code="ACME")
         cls.chair = Asset.objects.create(workspace=open_workspace(),
             type_id="CHR-1", manufacturer=manufacturer, model="C", name="Chair"
         )
@@ -189,7 +189,7 @@ class SnapshotDriftTests(TestCase):
 class InstantiateTests(TestCase):
     @classmethod
     def setUpTestData(cls):
-        manufacturer = Manufacturer.objects.create(workspace=open_workspace(), name="Acme")
+        manufacturer = Manufacturer.objects.create(workspace=open_workspace(), name="Acme", code="ACME")
         cls.chair = Asset.objects.create(workspace=open_workspace(),
             type_id="CHR-1", manufacturer=manufacturer, model="C", name="Chair"
         )
@@ -276,7 +276,7 @@ class InstantiateTests(TestCase):
 class PrototypeEndpointTests(TestCase):
     @classmethod
     def setUpTestData(cls):
-        manufacturer = Manufacturer.objects.create(workspace=open_workspace(), name="Acme")
+        manufacturer = Manufacturer.objects.create(workspace=open_workspace(), name="Acme", code="ACME")
         cls.asset = Asset.objects.create(workspace=open_workspace(),
             type_id="A-1", manufacturer=manufacturer, model="M", name="Thing"
         )

@@ -19,6 +19,8 @@ related field, and a field whose model cannot be narrowed is an error.
 """
 
 from django_filters.rest_framework import DjangoFilterBackend
+from django.db.models import UniqueConstraint
+from django.db.models.functions import Lower
 from drf_spectacular.openapi import AutoSchema
 from drf_spectacular.utils import OpenApiParameter
 from rest_framework import serializers
@@ -92,10 +94,19 @@ class WorkspaceScopedSerializer(serializers.Serializer):
             return
 
         for constraint in model._meta.constraints:
-            names = list(getattr(constraint, "fields", ()))
-            if "workspace" not in names:
+            if not isinstance(constraint, UniqueConstraint):
                 continue
-            names.remove("workspace")
+            # Field name -> the lookup the constraint compares it with.
+            lookups = {name: name for name in constraint.fields}
+            for expression in constraint.expressions:
+                if isinstance(expression, Lower):
+                    name = expression.source_expressions[0].name
+                    lookups[name] = f"{name}__iexact"
+                else:
+                    lookups[expression.name] = expression.name
+            if lookups.pop("workspace", None) is None:
+                continue
+            names = list(lookups)
             if not any(name in attrs for name in names):
                 continue  # a partial update that touches none of them
 
@@ -103,7 +114,9 @@ class WorkspaceScopedSerializer(serializers.Serializer):
                 name: attrs[name] if name in attrs else getattr(self.instance, name, None)
                 for name in names
             }
-            clash = model.objects.filter(workspace=workspace, **values)
+            clash = model.objects.filter(
+                workspace=workspace, **{lookups[name]: value for name, value in values.items()}
+            )
             if self.instance is not None:
                 clash = clash.exclude(pk=self.instance.pk)
             if clash.exists():

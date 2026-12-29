@@ -16,7 +16,7 @@ class ApiLocationTests(TestCase):
     def setUpTestData(cls):
         workspace = Workspace.objects.open()
         for name in ("Acme", "Bolt", "Crate"):
-            Manufacturer.objects.create(workspace=workspace, name=name)
+            Manufacturer.objects.create(workspace=workspace, name=name, code=name[-4:])
 
     def test_the_canonical_address_has_no_prefix(self):
         self.assertEqual(reverse("api_version"), "/version/")

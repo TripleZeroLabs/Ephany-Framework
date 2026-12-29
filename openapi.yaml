@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Ephany Framework API
-  version: 0.4.0
+  version: 0.5.0
   description: |-
     Track a standard kit of parts across a portfolio of sites.
 
@@ -816,8 +816,16 @@ paths:
         **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/workspaces/{workspace_slug}/` instead; this one will be removed.
 
         ViewSet for viewing and editing manufacturers.
-        Supports search by name and ordering.
+        Supports search by name or code, and ordering.
       parameters:
+      - in: query
+        name: code
+        schema:
+          type: string
+      - in: query
+        name: code__iexact
+        schema:
+          type: string
       - in: query
         name: name
         schema:
@@ -875,7 +883,7 @@ paths:
         **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/workspaces/{workspace_slug}/` instead; this one will be removed.
 
         ViewSet for viewing and editing manufacturers.
-        Supports search by name and ordering.
+        Supports search by name or code, and ordering.
       parameters:
       - in: path
         name: id
@@ -896,6 +904,72 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Manufacturer'
+          description: ''
+  /manufacturers/{id}/type_id_changes/:
+    get:
+      operationId: manufacturers_type_id_changes_retrieve
+      description: |-
+        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/workspaces/{workspace_slug}/` instead; this one will be removed.
+
+        What saving this as the `code`, with `update_type_ids`, would do. Changes nothing.
+        A code that could not be saved is a 400, as it would be when saving.
+      summary: Preview changing a manufacturer's ID in its assets' Type IDs
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this manufacturer.
+        required: true
+      - in: query
+        name: new_code
+        schema:
+          type: string
+        description: The new manufacturer ID.
+        required: true
+      tags:
+      - manufacturers
+      security:
+      - tokenAuth: []
+      - ApiKeyAuth: []
+      - cookieAuth: []
+      deprecated: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TypeIdChanges'
+          description: ''
+  /manufacturers/suggest_code/:
+    get:
+      operationId: manufacturers_suggest_code_retrieve
+      description: |-
+        **Deprecated.** This route is read-only and returns the Open Ephany workspace only. Use the same path under `/workspaces/{workspace_slug}/` instead; this one will be removed.
+
+        A 3 or 4 character `code` that no manufacturer in the workspace has.
+        It is not reserved: someone else can take it before it is saved.
+      summary: Suggest an unused manufacturer ID
+      parameters:
+      - in: query
+        name: name
+        schema:
+          type: string
+        description: The manufacturer's name, to base the ID on.
+        required: true
+      tags:
+      - manufacturers
+      security:
+      - tokenAuth: []
+      - ApiKeyAuth: []
+      - cookieAuth: []
+      deprecated: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuggestedCode'
           description: ''
   /projects/:
     get:
@@ -3635,8 +3709,16 @@ paths:
       operationId: workspaces_manufacturers_list
       description: |-
         ViewSet for viewing and editing manufacturers.
-        Supports search by name and ordering.
+        Supports search by name or code, and ordering.
       parameters:
+      - in: query
+        name: code
+        schema:
+          type: string
+      - in: query
+        name: code__iexact
+        schema:
+          type: string
       - in: query
         name: name
         schema:
@@ -3696,7 +3778,7 @@ paths:
       operationId: workspaces_manufacturers_create
       description: |-
         ViewSet for viewing and editing manufacturers.
-        Supports search by name and ordering.
+        Supports search by name or code, and ordering.
       parameters:
       - in: path
         name: workspace_slug
@@ -3734,7 +3816,7 @@ paths:
       operationId: workspaces_manufacturers_retrieve
       description: |-
         ViewSet for viewing and editing manufacturers.
-        Supports search by name and ordering.
+        Supports search by name or code, and ordering.
       parameters:
       - in: path
         name: id
@@ -3765,7 +3847,7 @@ paths:
       operationId: workspaces_manufacturers_update
       description: |-
         ViewSet for viewing and editing manufacturers.
-        Supports search by name and ordering.
+        Supports search by name or code, and ordering.
       parameters:
       - in: path
         name: id
@@ -3808,7 +3890,7 @@ paths:
       operationId: workspaces_manufacturers_partial_update
       description: |-
         ViewSet for viewing and editing manufacturers.
-        Supports search by name and ordering.
+        Supports search by name or code, and ordering.
       parameters:
       - in: path
         name: id
@@ -3850,7 +3932,7 @@ paths:
       operationId: workspaces_manufacturers_destroy
       description: |-
         ViewSet for viewing and editing manufacturers.
-        Supports search by name and ordering.
+        Supports search by name or code, and ordering.
       parameters:
       - in: path
         name: id
@@ -3873,6 +3955,78 @@ paths:
       responses:
         '204':
           description: No response body
+  /workspaces/{workspace_slug}/manufacturers/{id}/type_id_changes/:
+    get:
+      operationId: workspaces_manufacturers_type_id_changes_retrieve
+      description: |-
+        What saving this as the `code`, with `update_type_ids`, would do. Changes nothing.
+        A code that could not be saved is a 400, as it would be when saving.
+      summary: Preview changing a manufacturer's ID in its assets' Type IDs
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this manufacturer.
+        required: true
+      - in: query
+        name: new_code
+        schema:
+          type: string
+        description: The new manufacturer ID.
+        required: true
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        description: The workspace's slug.
+        required: true
+      tags:
+      - manufacturers
+      security:
+      - tokenAuth: []
+      - ApiKeyAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TypeIdChanges'
+          description: ''
+  /workspaces/{workspace_slug}/manufacturers/suggest_code/:
+    get:
+      operationId: workspaces_manufacturers_suggest_code_retrieve
+      description: |-
+        A 3 or 4 character `code` that no manufacturer in the workspace has.
+        It is not reserved: someone else can take it before it is saved.
+      summary: Suggest an unused manufacturer ID
+      parameters:
+      - in: query
+        name: name
+        schema:
+          type: string
+        description: The manufacturer's name, to base the ID on.
+        required: true
+      - in: path
+        name: workspace_slug
+        schema:
+          type: string
+        description: The workspace's slug.
+        required: true
+      tags:
+      - manufacturers
+      security:
+      - tokenAuth: []
+      - ApiKeyAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuggestedCode'
+          description: ''
   /workspaces/{workspace_slug}/members/:
     get:
       operationId: workspaces_members_list
@@ -6869,6 +7023,12 @@ components:
         id:
           type: integer
           readOnly: true
+        code:
+          type: string
+          title: ID
+          description: A short ID, up to 4 characters. Unique within the workspace,
+            ignoring case.
+          maxLength: 4
         name:
           type: string
           maxLength: 255
@@ -6885,6 +7045,7 @@ components:
           format: uri
           nullable: true
       required:
+      - code
       - id
       - name
     ManufacturerRequest:
@@ -6902,6 +7063,13 @@ components:
         Used without a workspace (schema generation, or a nested read-only use)
         no related id resolves at all, which is the safe way to be wrong.
       properties:
+        code:
+          type: string
+          minLength: 1
+          title: ID
+          description: A short ID, up to 4 characters. Unique within the workspace,
+            ignoring case.
+          maxLength: 4
         name:
           type: string
           minLength: 1
@@ -6918,7 +7086,16 @@ components:
           type: string
           format: binary
           nullable: true
+        update_type_ids:
+          type: boolean
+          writeOnly: true
+          default: false
+          description: When `code` changes, also change it at the start of the Type
+            IDs of this manufacturer's assets. Type IDs that do not start with it
+            are left alone. If any new Type ID is taken, nothing is saved. Ignored
+            on create.
       required:
+      - code
       - name
     MassUnitEnum:
       enum:
@@ -7716,6 +7893,13 @@ components:
         Used without a workspace (schema generation, or a nested read-only use)
         no related id resolves at all, which is the safe way to be wrong.
       properties:
+        code:
+          type: string
+          minLength: 1
+          title: ID
+          description: A short ID, up to 4 characters. Unique within the workspace,
+            ignoring case.
+          maxLength: 4
         name:
           type: string
           minLength: 1
@@ -7732,6 +7916,14 @@ components:
           type: string
           format: binary
           nullable: true
+        update_type_ids:
+          type: boolean
+          writeOnly: true
+          default: false
+          description: When `code` changes, also change it at the start of the Type
+            IDs of this manufacturer's assets. Type IDs that do not start with it
+            are left alone. If any new Type ID is taken, nothing is saved. Ignored
+            on create.
     PatchedMembershipRequest:
       type: object
       description: 'A member as read, and the only thing that can be changed: their
@@ -8542,6 +8734,14 @@ components:
       - date
       - name
       - project
+    SuggestedCode:
+      type: object
+      properties:
+        code:
+          type: string
+          maxLength: 4
+      required:
+      - code
     SummaryAsset:
       type: object
       properties:
@@ -8673,6 +8873,40 @@ components:
       - basis
       - site_count
       - total_installed
+    TypeIdChange:
+      type: object
+      properties:
+        asset_id:
+          type: integer
+        name:
+          type: string
+        type_id:
+          type: string
+        new_type_id:
+          type: string
+        conflict:
+          type: boolean
+          description: The new Type ID is too long, or another asset has it.
+      required:
+      - asset_id
+      - conflict
+      - name
+      - new_type_id
+      - type_id
+    TypeIdChanges:
+      type: object
+      properties:
+        changes:
+          type: array
+          items:
+            $ref: '#/components/schemas/TypeIdChange'
+        unchanged_count:
+          type: integer
+          description: Assets of this manufacturer whose Type ID would stay as it
+            is.
+      required:
+      - changes
+      - unchanged_count
     UnitTypeEnum:
       enum:
       - none

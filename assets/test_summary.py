@@ -33,7 +33,7 @@ def summary_url(asset):
 class AssetSummaryTests(TestCase):
     @classmethod
     def setUpTestData(cls):
-        manufacturer = Manufacturer.objects.create(workspace=open_workspace(), name="Aurora")
+        manufacturer = Manufacturer.objects.create(workspace=open_workspace(), name="Aurora", code="AURO")
         cls.display = Asset.objects.create(workspace=open_workspace(),
             type_id="DSP-055", manufacturer=manufacturer, model="AR-D55", name="55in Display"
         )
@@ -193,7 +193,7 @@ class AssetSummaryAuthTests(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        manufacturer = Manufacturer.objects.create(workspace=open_workspace(), name="Aurora")
+        manufacturer = Manufacturer.objects.create(workspace=open_workspace(), name="Aurora", code="AURO")
         cls.asset = Asset.objects.create(workspace=open_workspace(),
             type_id="A-1", manufacturer=manufacturer, model="M", name="Thing"
         )

@@ -123,7 +123,7 @@ class ClearDemoTests(TestCase):
     def test_keeps_a_category_a_user_asset_depends_on(self):
         """Category is SET_NULL, so the loss is quieter: the asset survives, mis-filed."""
         category = AssetCategory.objects.get(name="Displays")
-        manufacturer = Manufacturer.objects.create(workspace=open_workspace(), name="Mine Ltd")
+        manufacturer = Manufacturer.objects.create(workspace=open_workspace(), name="Mine Ltd", code="MINE")
         mine = Asset.objects.create(workspace=open_workspace(),
             type_id="MY-002", manufacturer=manufacturer, category=category,
             model="M", name="Mine",
@@ -227,7 +227,7 @@ class PrototypeModelTests(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        cls.manufacturer = Manufacturer.objects.create(workspace=open_workspace(), name="Acme")
+        cls.manufacturer = Manufacturer.objects.create(workspace=open_workspace(), name="Acme", code="ACME")
         cls.asset = Asset.objects.create(workspace=open_workspace(),
             type_id="A-1", manufacturer=cls.manufacturer, model="M", name="Thing"
         )

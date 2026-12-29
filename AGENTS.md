@@ -185,7 +185,9 @@ Content is served under `/workspaces/{workspace_slug}/<resource>/`. When you
 add a content model or route:
 
 - **Top-level model:** inherit `access.models.WorkspaceOwned`. A field that was
-  globally unique becomes a `UniqueConstraint` with `workspace`.
+  globally unique becomes a `UniqueConstraint` with `workspace`. Wrap an ID
+  people type in `Lower()`, as `Asset.type_id` and `Manufacturer.code` do, and
+  look it up with `__iexact`.
   **Dependent model:** set `WORKSPACE_PATH`, and check in `clean()` that every
   other foreign key points into the same workspace
   (`scoping.require_same_workspace`).

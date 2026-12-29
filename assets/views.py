@@ -1,6 +1,7 @@
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.response import Response
 from rest_framework.filters import SearchFilter
@@ -8,6 +9,7 @@ from ephany_framework.filters import StableOrderingFilter
 from .summary import AssetSummarySerializer, asset_summary
 from access.content import WorkspaceContentMixin, WorkspaceFilterBackend, legacy
 
+from .codes import suggest_code, type_id_changes
 from .models import (
     Manufacturer,
     Asset,
@@ -22,6 +24,8 @@ from .models import (
 )
 from .serializers import (
     ManufacturerSerializer,
+    SuggestedCodeSerializer,
+    TypeIdChangesSerializer,
     AssetSerializer,
     AssetFileSerializer,
     AssetCategorySerializer,
@@ -38,7 +42,7 @@ from .serializers import (
 class ManufacturerViewSet(WorkspaceContentMixin, viewsets.ModelViewSet):
     """
     ViewSet for viewing and editing manufacturers.
-    Supports search by name and ordering.
+    Supports search by name or code, and ordering.
     """
     queryset = Manufacturer.objects.all()
     serializer_class = ManufacturerSerializer
@@ -47,15 +51,57 @@ class ManufacturerViewSet(WorkspaceContentMixin, viewsets.ModelViewSet):
 
     # Fields for 'WorkspaceFilterBackend' (exact matches)
     filterset_fields = {
-        'name': ['exact', 'iexact', 'icontains']
+        'name': ['exact', 'iexact', 'icontains'],
+        'code': ['exact', 'iexact'],
     }
 
     # Fields for 'SearchFilter' (?search=...)
-    search_fields = ['name']
+    search_fields = ['name', 'code']
 
     # Default ordering and allowed ordering fields
-    ordering_fields = ['name']
+    ordering_fields = ['name', 'code']
     ordering = ['name']
+
+    @extend_schema(
+        summary="Suggest an unused manufacturer ID",
+        parameters=[OpenApiParameter(
+            "name", str, required=True, description="The manufacturer's name, to base the ID on."
+        )],
+        responses={200: SuggestedCodeSerializer},
+        filters=False,
+    )
+    @action(detail=False, methods=['get'], pagination_class=None)
+    def suggest_code(self, request, **kwargs):
+        """
+        A 3 or 4 character `code` that no manufacturer in the workspace has.
+        It is not reserved: someone else can take it before it is saved.
+        """
+        name = request.query_params.get('name', '').strip()
+        if not name:
+            raise ValidationError({'name': 'This parameter is required.'})
+        taken = self.scoped(Manufacturer.objects.all()).values_list('code', flat=True)
+        return Response({'code': suggest_code(name, taken)})
+
+    @extend_schema(
+        summary="Preview changing a manufacturer's ID in its assets' Type IDs",
+        parameters=[OpenApiParameter("new_code", str, required=True, description="The new manufacturer ID.")],
+        responses={200: TypeIdChangesSerializer},
+    )
+    @action(detail=True, methods=['get'], pagination_class=None)
+    def type_id_changes(self, request, **kwargs):
+        """
+        What saving this as the `code`, with `update_type_ids`, would do. Changes nothing.
+        A code that could not be saved is a 400, as it would be when saving.
+        """
+        manufacturer = self.get_object()
+        check = self.get_serializer(
+            manufacturer, data={'code': request.query_params.get('new_code', '')}, partial=True
+        )
+        check.is_valid(raise_exception=True)
+        changes, unchanged = type_id_changes(manufacturer, check.validated_data['code'])
+        return Response(
+            TypeIdChangesSerializer({'changes': changes, 'unchanged_count': unchanged}).data
+        )
 
 
 class AssetAttributeViewSet(WorkspaceContentMixin, viewsets.ModelViewSet):

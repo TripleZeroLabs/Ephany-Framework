@@ -107,9 +107,9 @@ class AssetFileAdmin(admin.ModelAdmin):
 
 @admin.register(Manufacturer)
 class ManufacturerAdmin(admin.ModelAdmin):
-    list_display = ('name', 'workspace', 'url')
+    list_display = ('name', 'code', 'workspace', 'url')
     list_filter = ('workspace',)
-    search_fields = ('name',)
+    search_fields = ('name', 'code')
 
 
 @admin.register(Vendor)
