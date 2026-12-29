@@ -641,7 +641,11 @@ class UniquenessTests(ContentTestCase):
         }
         response = client.post(url(self.acme, "assets"), payload, format="json")
         self.assertEqual(response.status_code, 400, response.content)
-        self.assertIn("type_id", response.json())
+        # Says which asset has it.
+        self.assertEqual(
+            response.json()["type_id"],
+            [f"An asset with this Type ID already exists: {self.mine['assets']}."],
+        )
 
         # Changing only the case of an asset's own Type ID is not a clash.
         response = client.patch(
@@ -792,6 +796,19 @@ class UniquenessTests(ContentTestCase):
                 response = as_user(self.editor).get(maker + "type_id_changes/", {"new_code": code})
                 self.assertEqual(response.status_code, 400, response.content)
                 self.assertIn("code", response.json())
+
+    def test_an_asset_form_can_send_several_files(self):
+        """The web app saves an asset as multipart, repeating file_ids."""
+        files = [
+            AssetFile.objects.create(workspace=self.acme, file=f"assets/files/{n}.txt").pk
+            for n in range(2)
+        ]
+        response = as_user(self.editor).patch(
+            url(self.acme, "assets", self.mine["assets"]),
+            {"name": "Rack", "file_ids": files}, format="multipart",
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertCountEqual([f["id"] for f in response.json()["files"]], files)
 
     def test_renaming_onto_an_existing_value_is_a_400(self):
         other = Site.objects.create(workspace=self.acme, site_id="S-2")

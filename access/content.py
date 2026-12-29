@@ -119,13 +119,15 @@ class WorkspaceScopedSerializer(serializers.Serializer):
             )
             if self.instance is not None:
                 clash = clash.exclude(pk=self.instance.pk)
-            if clash.exists():
+            existing = clash.first()
+            if existing is not None:
                 label = model._meta.verbose_name
+                article = "An" if label[0].lower() in "aeiou" else "A"
                 described = " and ".join(
                     str(model._meta.get_field(name).verbose_name) for name in names
                 )
                 raise serializers.ValidationError(
-                    {names[0]: f"A {label} with this {described} already exists."}
+                    {names[0]: f"{article} {label} with this {described} already exists: {existing}."}
                 )
 
 

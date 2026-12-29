@@ -545,6 +545,9 @@ class AssetSerializer(WorkspaceScopedSerializer, serializers.ModelSerializer):
 
         if hasattr(data, 'dict'):
             mutable_data = dict(data.dict())
+            # .dict() keeps only the last of a repeated key, as a string.
+            if 'file_ids' in data:
+                mutable_data['file_ids'] = data.getlist('file_ids')
         else:
             mutable_data = dict(data)
 
